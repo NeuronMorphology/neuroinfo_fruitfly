@@ -18,6 +18,9 @@
 #      CONFETTI_SPLITS (val,test: train gets confetti on the GPU in training)
 #      MIP_SPLITS (val,test)
 #      PRESET (default: DATASET; simple_v1 | simple_v2, see generate.py PRESETS; set it for dry-run names)
+#      PARAMS_JSON (optional: generate.py --params-json, e.g. a preset saved from the web viewer's
+#        Synthetic tab, synthetic/simple_tubes/presets/<name>.json; with it PRESET defaults to the
+#        file's "preset" instead of DATASET)
 #SBATCH --job-name=simple_tubes_gen
 #SBATCH --account=torch_pr_61_general
 #SBATCH --partition=cs
@@ -38,7 +41,15 @@ SPLITS="${SPLITS:-50000,100,100}"
 PARTS="${PARTS:-20}"
 CONFETTI_SPLITS="${CONFETTI_SPLITS:-val,test}"
 MIP_SPLITS="${MIP_SPLITS:-val,test}"
-PRESET="${PRESET:-${DATASET}}"
+PARAMS_JSON="${PARAMS_JSON:-}"
+if [[ -n "${PARAMS_JSON}" ]]; then
+  PARAMS_JSON="$(realpath "${PARAMS_JSON}")"
+  [[ -f "${PARAMS_JSON}" ]] || { echo "PARAMS_JSON not found: ${PARAMS_JSON}" >&2; exit 1; }
+  PRESET="${PRESET:-}"
+else
+  PRESET="${PRESET:-${DATASET}}"
+fi
+PARAM_ARGS="${PRESET:+--preset ${PRESET}}${PARAMS_JSON:+ --params-json ${PARAMS_JSON}}"
 SEED="${SEED:-0}"
 OVERWRITE="${OVERWRITE:-0}"
 WORKERS="${WORKERS:-${SLURM_CPUS_PER_TASK:-4}}"
@@ -91,7 +102,7 @@ if [[ -z "${SLURM_ARRAY_TASK_ID:-}" ]]; then
       --sources ${PART_SQFS[*]} ${skel_extra}"
   echo "Submitting array 0-$((PARTS - 1)) for ${TOTAL} samples (${SPLITS})"
   # SPLITS holds commas, which --export=VAR=... would split, so export and pass ALL.
-  export DATASET TOTAL SPLITS PARTS SEED OVERWRITE CONFETTI_SPLITS MIP_SPLITS PRESET
+  export DATASET TOTAL SPLITS PARTS SEED OVERWRITE CONFETTI_SPLITS MIP_SPLITS PRESET PARAMS_JSON
   sbatch --array="0-$((PARTS - 1))" --export=ALL \
     sbatch/ppp/prep/simple/generate_simple_sbatch.sh
   exit 0
@@ -121,7 +132,7 @@ rm -rf "${PACK}"
 mkdir -p "${PACK}/${DATASET}"
 
 in_container --bind "${SLURM_TMPDIR}:${SLURM_TMPDIR}" -- \
-  "python -u -m synthetic.simple_tubes.generate render --dataset ${DATASET} --preset ${PRESET} \
+  "python -u -m synthetic.simple_tubes.generate render --dataset ${DATASET} ${PARAM_ARGS} \
      --out ${PACK}/${DATASET} --meta-out ${PACK}/${DATASET}/meta \
      --fg-out ${PACK}/${DATASET}/fg_points \
      --confetti-splits ${CONFETTI_SPLITS} --mip-splits ${MIP_SPLITS} \

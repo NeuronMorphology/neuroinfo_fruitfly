@@ -11,6 +11,15 @@ Run from the repo root:
   python -m synthetic.simple_tubes.generate skeleton --dataset-dir fisbe/simple_v1 \
       --fg-dir fisbe/fg_points/simple_v1
 
+  # custom parameters, e.g. a preset saved from the web viewer's Synthetic tab
+  python -m synthetic.simple_tubes.generate render --params-json \
+      synthetic/simple_tubes/presets/<name>.json --out ... (as above)
+
+--params-json holds {"preset": ..., "geometry": {...}, "render": {...}, "noise": {...}}
+(GeometryParams / RenderParams / NoiseParams fields). Order: --preset (or the file's
+"preset", else simple_v1) < the file < explicit flags (--shape, --neurons, --root-radius,
+--radius-floor, --spline, --no-noise). Confetti stays per split (--confetti-splits).
+
 Each zarr is self-contained for PatchPerPix (no prepare_fisbe_for_ppp.py / pack step):
   raw            uint8 (3,Z,Y,X) 0..15, attrs clipmax=15 (train.py / predict_no_gp.py scale it)
   gt_instances   uint8 (N,Z,Y,X), channel n holds n + 1
@@ -73,23 +82,87 @@ def _splits(text):
     return set(s for s in text.split(",") if s) if text else set()
 
 
-def _params(args, split):
+PARAM_GROUPS = ("geometry", "render", "noise")
+# Top-level keys of a params JSON that are not parameter groups (provenance only, except
+# "preset", which is the base when --preset is not given).
+PARAM_META_KEYS = ("preset", "name", "note", "created", "preview")
+
+
+def param_classes() -> dict:
+    """{group: dataclass} for the three parameter groups."""
     from .geometry import GeometryParams
+    from .noise import NoiseParams
     from .render import RenderParams
 
-    shape = tuple(int(v) for v in args.shape.split(","))
-    if len(shape) != 3:
-        raise ValueError(f"--shape needs Z,Y,X, got {args.shape!r}")
-    geo, ren = (dict(d) for d in PRESETS[args.preset])
+    return {"geometry": GeometryParams, "render": RenderParams, "noise": NoiseParams}
+
+
+def _field_value(value):
+    """JSON lists back to the tuples the dataclasses use (nested for safety)."""
+    if isinstance(value, list):
+        return tuple(_field_value(v) for v in value)
+    return value
+
+
+def make_params(preset: str = "simple_v1", overrides: dict | None = None):
+    """(GeometryParams, RenderParams, NoiseParams) = preset defaults, then `overrides`
+    ({"geometry": {...}, "render": {...}, "noise": {...}}, e.g. a --params-json file or the
+    web viewer's Synthetic tab). Unknown groups or fields raise ValueError."""
+    import dataclasses
+
+    if preset not in PRESETS:
+        raise ValueError(f"unknown preset {preset!r}; choose from {sorted(PRESETS)}")
+    overrides = overrides or {}
+    unknown = set(overrides) - set(PARAM_GROUPS) - set(PARAM_META_KEYS)
+    if unknown:
+        raise ValueError(f"unknown params keys {sorted(unknown)}; groups are {PARAM_GROUPS}")
+    geo, ren = (dict(d) for d in PRESETS[preset])
+    values = {"geometry": geo, "render": ren, "noise": {}}
+    out = []
+    for group, cls in param_classes().items():
+        names = {f.name for f in dataclasses.fields(cls)}
+        given = overrides.get(group) or {}
+        bad = set(given) - names
+        if bad:
+            raise ValueError(f"unknown {group} params {sorted(bad)}")
+        values[group].update({k: _field_value(v) for k, v in given.items()})
+        out.append(cls(**values[group]))
+    return tuple(out)
+
+
+def load_params_json(path: str) -> dict:
+    with open(path) as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a JSON object")
+    make_params(data.get("preset") or "simple_v1", data)   # validate early
+    return data
+
+
+def _params(args, split):
+    import dataclasses
+
+    overrides = load_params_json(args.params_json) if args.params_json else {}
+    preset = args.preset or overrides.get("preset") or "simple_v1"
+    gp, rp, npar = make_params(preset, overrides)
+    geo, ren = {}, {}
+    if args.shape:
+        shape = tuple(int(v) for v in args.shape.split(","))
+        if len(shape) != 3:
+            raise ValueError(f"--shape needs Z,Y,X, got {args.shape!r}")
+        geo["shape"] = shape
+    if args.spline:
+        geo["spline"] = args.spline
     if args.root_radius:
         geo["root_radius"] = _pair(args.root_radius)
     if args.radius_floor is not None:
         geo["radius_floor"] = args.radius_floor
     if args.neurons:
         ren["neurons"] = _pair(args.neurons, int)
-    gp = GeometryParams(shape=shape, spline=args.spline, **geo)
-    rp = RenderParams(noise=not args.no_noise, confetti=split in _splits(args.confetti_splits), **ren)
-    return gp, rp
+    gp = dataclasses.replace(gp, **geo)
+    rp = dataclasses.replace(rp, noise=rp.noise and not args.no_noise,
+                             confetti=split in _splits(args.confetti_splits), **ren)
+    return gp, rp, npar
 
 
 def write_sample(sample: dict, out_dir: str, meta_dir: str | None, counts, mip=True,
@@ -199,8 +272,8 @@ def _render_one(job):
 
     t0 = time.time()
     split = layout.split_of(index, counts)
-    gp, rp = _params(args, split)
-    sample = make_sample(index, args.seed, gp, rp)
+    gp, rp, npar = _params(args, split)
+    sample = make_sample(index, args.seed, gp, rp, npar)
     zpath = write_sample(sample, args.out, args.meta_out, counts,
                          mip=split in _splits(args.mip_splits), dataset=args.dataset,
                          fg_dir=args.fg_out)
@@ -284,9 +357,15 @@ def main(argv=None):
     r.add_argument("--count", type=int, default=1)
     r.add_argument("--seed", type=int, default=0, help="base seed; sample seed = seed*1e6 + index")
     r.add_argument("--splits", default="800,100,100", help="train,val,test counts")
-    r.add_argument("--shape", default="400,600,600", help="volume Z,Y,X")
-    r.add_argument("--preset", default="simple_v1", choices=sorted(PRESETS),
-                   help="parameter preset (geometry + brightness); flags below override it")
+    r.add_argument("--shape", default=None,
+                   help="volume Z,Y,X (default: --params-json geometry.shape, else 400,600,600)")
+    r.add_argument("--preset", default=None, choices=sorted(PRESETS),
+                   help="parameter preset (geometry + brightness); default: the --params-json "
+                        "file's \"preset\", else simple_v1. --params-json and the flags below "
+                        "override it")
+    r.add_argument("--params-json", default=None,
+                   help="JSON with geometry/render/noise overrides, e.g. a preset saved from "
+                        "the web viewer (synthetic/simple_tubes/presets/<name>.json)")
     r.add_argument("--neurons", default=None, help="neurons per volume, inclusive (preset: 10,30)")
     r.add_argument("--no-noise", action="store_true",
                    help="tubes only: no haze, distractor blobs or confetti")
@@ -296,7 +375,8 @@ def main(argv=None):
     r.add_argument("--mip-splits", default="train,val,test", help="splits that get a MIP png")
     r.add_argument("--root-radius", default=None, help="lo,hi voxels (preset: 1.5,3.0 / v2 1,5)")
     r.add_argument("--radius-floor", type=float, default=None)
-    r.add_argument("--spline", default="catmull-rom", choices=["catmull-rom", "bspline"])
+    r.add_argument("--spline", default=None, choices=["catmull-rom", "bspline"],
+                   help="centreline spline (default: preset / --params-json, else catmull-rom)")
     r.add_argument("--workers", type=int, default=1)
     r.add_argument("--verify", action="store_true", help="run verify.py checks on each zarr")
     r.set_defaults(func=cmd_render)
