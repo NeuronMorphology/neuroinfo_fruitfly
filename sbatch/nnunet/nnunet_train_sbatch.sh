@@ -5,14 +5,15 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=250g
-#SBATCH --time=47:00:00
+#SBATCH --time=12:00:00
 #SBATCH --output=sbatch/nnunet/logs/%x-%j.out
 #SBATCH --error=sbatch/nnunet/logs/%x-%j.err
 
 # nnU-Net 3d_fullres training of fold 0 (FISBe completely train 18 / val 5), ResEnc-L plans,
 # 1000 epochs x 250 iterations (stock schedule) with trainer nnUNetTrainer_ckpt10 (= nnUNetTrainer,
 # checkpoint_latest every 10 epochs). Always runs with --c, so the same script both starts and
-# resumes; chain several 47 h jobs with --dependency=afterany:<prev> (see nnunet_submit_train.sh).
+# resumes; chain several 12 h jobs with --dependency=afterany:<prev> (see nnunet_submit_train.sh).
+# 1000 epochs x ~143.6 s (L40S) ~= 40 h -> 4 x 12 h jobs (each restart costs ~25 min: startup + <=10 epochs).
 #
 # When training has finished (checkpoint_final.pth), the job instead runs the post-training
 # validation exports needed for decode tuning, keeping both checkpoints' probabilities:

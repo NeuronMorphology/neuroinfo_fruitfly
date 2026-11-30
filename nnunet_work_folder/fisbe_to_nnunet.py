@@ -23,6 +23,10 @@ Usage (inside env/nnunet.ext3, see sbatch/nnunet/nnunet_prep_sbatch.sh):
   python nnunet_work_folder/fisbe_to_nnunet.py --fisbe fisbe/completely \
       --out "$nnUNet_raw/Dataset501_FISBeCompletely" --workers 8
   --crop Z Y X  : smoke test only, centre a crop on an overlap/multi-instance voxel.
+  --contact-radius r : contact = neuron voxel within r voxels (26-connected / Chebyshev) of a different instance.
+                  1 = the original Dataset501 labels; 2-3 = a wider, more learnable contact band (Fix B).
+  --link-images-from DIR : symlink <DIR>/imagesTr|imagesTs/<case>_000k.tif + <case>.json instead of re-reading the
+                  zarr raw (labels-only datasets that share Dataset501's images).
   --cases a,b   : restrict to these sample names.
 """
 import argparse
@@ -53,8 +57,9 @@ def find_center(numinst, shape):
     return [s // 2 for s in numinst.shape]
 
 
-def build_label(gt_arr, sl):
-    """gt_arr: zarr [N,Z,Y,X] (one binary-ish channel per neuron); sl: spatial slice. Returns uint8 ZYX."""
+def build_label(gt_arr, sl, contact_radius=1):
+    """gt_arr: zarr [N,Z,Y,X] (one binary-ish channel per neuron); sl: spatial slice. Returns uint8 ZYX.
+    contact_radius r: a neuron voxel is contact if another instance's r-fold 26-dilation covers it."""
     shape = tuple(len(range(*s.indices(n))) for s, n in zip(sl, gt_arr.shape[1:]))
     fg_cnt = np.zeros(shape, np.uint8)
     near_cnt = np.zeros(shape, np.uint8)
@@ -64,8 +69,9 @@ def build_label(gt_arr, sl):
             continue
         fg_cnt += m
         bb = ndi.find_objects(m.astype(np.uint8))[0]
-        bb = tuple(slice(max(b.start - 1, 0), min(b.stop + 1, n)) for b, n in zip(bb, m.shape))
-        near_cnt[bb] += ndi.binary_dilation(m[bb], S26)
+        r = contact_radius
+        bb = tuple(slice(max(b.start - r, 0), min(b.stop + r, n)) for b, n in zip(bb, m.shape))
+        near_cnt[bb] += ndi.binary_dilation(m[bb], S26, iterations=r)
     lab = (fg_cnt > 0).astype(np.uint8)
     lab[(fg_cnt > 0) & (near_cnt >= 2)] = 2
     lab[fg_cnt >= 2] = 3
@@ -78,7 +84,7 @@ def write_sidecar(folder, name):
 
 
 def convert_case(job):
-    zpath, out_img, out_lab, crop, overwrite = job
+    zpath, out_img, out_lab, crop, overwrite, link_dir, contact_radius = job
     name = os.path.basename(zpath)[:-len('.zarr')]
     done_marker = os.path.join(out_lab or out_img, f'{name}.json')
     if not overwrite and os.path.isfile(done_marker) and os.path.isfile(os.path.join(out_img, f'{name}.json')):
@@ -90,17 +96,28 @@ def convert_case(job):
         sl = tuple(slice(ci - s // 2, ci - s // 2 + s) for ci, s in zip(c, crop))
     else:
         sl = (slice(None),) * 3
-    r = raw[(slice(None),) + sl]  # [3,Z,Y,X] uint16
-    assert r.ndim == 4 and r.shape[0] == 3, (name, r.shape)
-    for ch in range(r.shape[0]):
-        tifffile.imwrite(os.path.join(out_img, f'{name}_{ch:04d}.tif'), r[ch], compression='zlib')
-    write_sidecar(out_img, name)  # written last: its presence marks the case as complete
+    if link_dir:
+        assert not crop, '--link-images-from cannot be combined with --crop'
+        for f in [f'{name}_{ch:04d}.tif' for ch in range(3)] + [f'{name}.json']:
+            src, dst = os.path.join(link_dir, f), os.path.join(out_img, f)
+            assert os.path.isfile(src), f'missing {src}'
+            if os.path.lexists(dst):
+                os.remove(dst)
+            os.symlink(os.path.abspath(src), dst)  # the .json sidecar is linked last
+        r_shape = (3,) + tuple(tifffile.TiffFile(os.path.join(out_img, f'{name}_0000.tif')).series[0].shape)
+    else:
+        r = raw[(slice(None),) + sl]  # [3,Z,Y,X] uint16
+        assert r.ndim == 4 and r.shape[0] == 3, (name, r.shape)
+        for ch in range(r.shape[0]):
+            tifffile.imwrite(os.path.join(out_img, f'{name}_{ch:04d}.tif'), r[ch], compression='zlib')
+        write_sidecar(out_img, name)  # written last: its presence marks the case as complete
+        r_shape = r.shape
     counts = None
     if out_lab:
         gt = g['volumes/gt_instances']
         assert tuple(gt.shape[1:]) == tuple(raw.shape[1:]), (name, gt.shape, raw.shape)
-        lab = build_label(gt, sl)
-        assert lab.shape == r.shape[1:], (name, lab.shape, r.shape)
+        lab = build_label(gt, sl, contact_radius)
+        assert lab.shape == tuple(r_shape[1:]), (name, lab.shape, r_shape)
         tifffile.imwrite(os.path.join(out_lab, f'{name}.tif'), lab, compression='zlib')
         write_sidecar(out_lab, name)
         counts = np.bincount(lab.ravel(), minlength=4).tolist()
@@ -131,7 +148,10 @@ def main():
     p.add_argument('--cases', default=None)
     p.add_argument('--workers', type=int, default=4)
     p.add_argument('--overwrite', action='store_true')
+    p.add_argument('--contact-radius', type=int, default=1)
+    p.add_argument('--link-images-from', default=None, help='source nnU-Net raw dataset dir (with imagesTr/imagesTs)')
     a = p.parse_args()
+    assert a.contact_radius >= 1
 
     keep = set(a.cases.split(',')) if a.cases else None
 
@@ -147,8 +167,9 @@ def main():
 
     tr, va, ts = sel(a.train), sel(a.val), sel(a.test)
     assert tr and va, f'no train/val zarrs under {a.fisbe}'
-    jobs = [(f, img_tr, lab_tr, a.crop, a.overwrite) for f in tr + va] + \
-           [(f, img_ts, None, a.crop, a.overwrite) for f in ts]
+    link = (lambda d: os.path.join(a.link_images_from, d)) if a.link_images_from else (lambda d: None)
+    jobs = [(f, img_tr, lab_tr, a.crop, a.overwrite, link('imagesTr'), a.contact_radius) for f in tr + va] + \
+           [(f, img_ts, None, a.crop, a.overwrite, link('imagesTs'), a.contact_radius) for f in ts]
     stats = {}
     with Pool(a.workers) as pool:
         for name, status, counts in pool.imap_unordered(convert_case, jobs):
@@ -168,7 +189,7 @@ def main():
         'overwrite_image_reader_writer': 'Tiff3DIO',
         'name': os.path.basename(os.path.normpath(a.out)),
         'description': 'FISBe completely; region labels neuron/contact/overlap from volumes/gt_instances; '
-                       '0.44 um isotropic; fold 0 = FISBe train/val split',
+                       f'contact radius {a.contact_radius}; 0.44 um isotropic; fold 0 = FISBe train/val split',
         'reference': 'https://kainmueller-lab.github.io/fisbe/',
     }
     with open(os.path.join(a.out, 'dataset.json'), 'w') as fh:

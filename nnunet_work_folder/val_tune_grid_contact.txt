@@ -1,0 +1,15 @@
+# Val decode grid for wide-contact runs (Fix B, B1/B2) and their Dataset501 controls (A1/A2).
+# Format as val_tune_grid.txt: <name> <ckpt: final|best> <mode: cc|contact> <t_fg> <t_c> <min_core>
+# Scored on fisbe/completely/val (5 volumes, 21 neurons) at rm1500; pick the best MEAN S, then freeze it for test.
+final_cc_t03          final cc      0.3 0.5 0
+final_cc_t04          final cc      0.4 0.5 0
+final_ct_f03_c02_m20  final contact 0.3 0.2 20
+final_ct_f03_c03_m20  final contact 0.3 0.3 20
+final_ct_f04_c02_m20  final contact 0.4 0.2 20
+final_ct_f04_c03_m20  final contact 0.4 0.3 20
+final_ct_f04_c05_m20  final contact 0.4 0.5 20
+final_ct_f04_c07_m20  final contact 0.4 0.7 20
+final_ct_f05_c03_m20  final contact 0.5 0.3 20
+final_ct_f05_c05_m20  final contact 0.5 0.5 20
+final_ct_f04_c03_m100 final contact 0.4 0.3 100
+final_ct_f04_c05_m100 final contact 0.4 0.5 100

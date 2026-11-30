@@ -70,7 +70,7 @@ S1 env install + GPU check   sbatch sbatch/nnunet/nnunet_env_install_sbatch.sh
                              sbatch --dependency=afterok:<id> sbatch/nnunet/nnunet_gpu_check_sbatch.sh
 S2+S3 convert + plan/prep    sbatch sbatch/nnunet/nnunet_prep_sbatch.sh            (CPU, partition cs)
 S4 benchmark (5 epochs)      sbatch sbatch/nnunet/nnunet_benchmark_sbatch.sh       (L40S, 32 CPUs)
-S5 train fold 0, 1000 ep     bash sbatch/nnunet/nnunet_submit_train.sh 3            (chained 47 h jobs, --c)
+S5 train fold 0, 1000 ep     bash sbatch/nnunet/nnunet_submit_train.sh 5            (chained 12 h jobs, --c)
                              -> also exports validation_final/ and validation_best/ probabilities
 S6 val decode tuning         GRID=nnunet_work_folder/val_tune_grid.txt sbatch --export=ALL --array=1-14 \
                                sbatch/nnunet/nnunet_decode_eval_sbatch.sh

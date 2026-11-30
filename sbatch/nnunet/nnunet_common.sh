@@ -27,12 +27,18 @@ RUN_DIR="${nnUNet_results}/${DATASET_NAME}/${TRAINER}__${PLANS}__${CONFIG}/fold_
 
 # ---- threads / caches ----
 # nnU-Net's CLI does NOT set these (only run_training.py's __main__ does); one thread per DA worker.
-export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TORCHINDUCTOR_COMPILE_THREADS=1
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+# torch.compile: 8 compile workers (was 1: MAE run 2 lost 23 min of its 5 h compiling on 4 ranks) and a
+# persistent per-env cache on /scratch so later jobs reuse compiled kernels (was per-job $SLURM_TMPDIR).
+export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-8}"
 export PYTHONUNBUFFERED=1
 NN_TMP="${SLURM_TMPDIR:-/tmp/nnunet_${USER}_${SLURM_JOB_ID:-$$}}"
 mkdir -p "${NN_TMP}"
 # Keep triton/inductor/matplotlib caches off /home (30k-file quota).
-export TRITON_CACHE_DIR="${NN_TMP}/triton" TORCHINDUCTOR_CACHE_DIR="${NN_TMP}/inductor" MPLCONFIGDIR="${NN_TMP}/mpl"
+export TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-/scratch/wmz2007/.cache/triton_nnunet}"
+export TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-/scratch/wmz2007/.cache/torchinductor_nnunet}"
+export MPLCONFIGDIR="${NN_TMP}/mpl"
+mkdir -p "${TRITON_CACHE_DIR}" "${TORCHINDUCTOR_CACHE_DIR}"
 
 # nnunet_exec "<shell command>": run inside the nnunet overlay (GPU passthrough if present).
 NV_FLAG=()
