@@ -28,6 +28,8 @@ BiaPy-novabro/
 Skeleton-Recall/
 vesselFM/
 nnUNet/
+/nnUNet_ssl/
+/nnssl/
 
 # Scratch GPU util dumps (tracked archive under gpu_log/archeive_* stays)
 gpu_usage_log_*.csv
@@ -35,6 +37,7 @@ gpu_log/ppp/
 gpu_log/biapy/
 gpu_log/vesselfm/
 gpu_log/nnunet/
+gpu_log/nnssl/
 sbatch/biapy
 sbatch/**/*.err
 sbatch/**/*.out
