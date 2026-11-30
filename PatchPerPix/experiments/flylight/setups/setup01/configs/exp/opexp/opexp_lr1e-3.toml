@@ -1,3 +1,0 @@
-# OP-EXP learning rate (peak lr when a scheduler overlay is stacked).
-[optimizer.optimizer]
-lr = 0.001

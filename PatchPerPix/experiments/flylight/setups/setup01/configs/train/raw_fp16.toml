@@ -1,3 +1,0 @@
-# Send raw to the trainer as fp16 (halves the PreCache/Stack handoff bytes). Same as the H200 setups.
-[training]
-raw_transport_fp16 = true

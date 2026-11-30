@@ -1,0 +1,4 @@
+[submodule "PatchPerPix"]
+	path = PatchPerPix
+	url = https://github.com/NovaBro/PatchPerPix-novabro.git
+	branch = fisbe

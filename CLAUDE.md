@@ -61,6 +61,10 @@ submit from `/scratch/wmz2007/neuroinfo_fruitfly`, not from inside `sbatch/`.
 (`fisbe/sqf/1k_v1.1`, `swc2img_1k_v1`), simple_v1 and the `raw_normalized` arrays in completely/partly were
 deleted — regenerate them before resuming.
 
+**`PatchPerPix/` is a git submodule** pointing at our fork `NovaBro/PatchPerPix-novabro`, branch `fisbe`
+(`upstream` = Kainmueller-Lab/PatchPerPix). Fresh clone: `git submodule update --init`. To change PPP code,
+commit and push inside `PatchPerPix/` first, then commit the updated gitlink (`git add PatchPerPix`) in this repo.
+
 `PatchPerPix/CODEBASE.md` is the authoritative architecture reference (pipeline, file call-graph,
 TOML config sections, per-script function tables). Do not duplicate it here. Key facts to know up front:
 
