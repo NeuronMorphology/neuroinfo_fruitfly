@@ -19,7 +19,7 @@
 # apptainer 1.5.x: overlay writes need `:rw --fakeroot` WITHOUT --writable-tmpfs.
 #
 # Prereq (once, from the repo root):
-#   git clone https://github.com/MIC-DKFZ/nnssl.git nnssl && git -C nnssl checkout 3d774e94
+#   git clone -b fisbe-mae https://github.com/NovaBro/nnssl-novabro.git nnssl   # = MIC-DKFZ/nnssl 3d774e94 + FISBeMAETrainer
 #   git clone https://github.com/MIC-DKFZ/nnUNet.git nnUNet_ssl && git -C nnUNet_ssl checkout ced6fd7
 # Submit from repo root:
 #   sbatch sbatch/nnssl/nnssl_env_install_sbatch.sh

@@ -53,11 +53,10 @@ export MPLCONFIGDIR="${NN_TMP}/mpl"
 mkdir -p "${TRITON_CACHE_DIR}" "${TORCHINDUCTOR_CACHE_DIR}"
 export TORCH_HOME="/scratch/wmz2007/.cache/torch"   # lpips/torchvision downloads, off /home
 
-# nnssl only finds trainers inside its own package: link ours in (idempotent; nnssl/ is a gitignored clone).
-SSL_TRAINER_LINK="${REPO_ROOT}/nnssl/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py"
-if [[ -d "$(dirname "${SSL_TRAINER_LINK}")" && ! -L "${SSL_TRAINER_LINK}" ]]; then
-  ln -s "${REPO_ROOT}/nnssl_work_folder/trainers/FISBeMAETrainer.py" "${SSL_TRAINER_LINK}"
-fi
+# nnssl only finds trainers inside its own package. FISBeMAETrainer is committed in the nnssl clone
+# (fork NovaBro/nnssl-novabro, branch fisbe-mae), which the overlay installs editable.
+SSL_TRAINER="${REPO_ROOT}/nnssl/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py"
+[[ -f "${SSL_TRAINER}" ]] || echo "WARNING: ${SSL_TRAINER} missing: nnssl/ must be on the fisbe-mae branch" >&2
 
 # nnssl_exec "<shell command>": run inside the nnssl overlay (GPU passthrough if present).
 NV_FLAG=()
