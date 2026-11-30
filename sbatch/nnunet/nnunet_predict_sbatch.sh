@@ -16,7 +16,8 @@
 #   CKPT=final sbatch --export=ALL sbatch/nnunet/nnunet_predict_sbatch.sh      (or CKPT=best)
 # Env: CKPT (final|best), EXP (fisbe501_resencL_f0), INPUT_DIR (default imagesTs), OUT_DIR, TTA=0 to disable
 #      mirroring, NPP/NPS (preprocess/export workers, default 4; lower them for huge volumes, e.g. 63x native),
-#      CONTINUE=1 (--continue_prediction: skip cases already predicted, for a resubmit).
+#      CONTINUE=1 (--continue_prediction: skip cases already predicted, for a resubmit),
+#      NNUNET_FLAVOR=master (predict with nnU-Net master; it also reads 2.8.1 .pth checkpoints).
 # GT-less sets (e.g. Himanshu): INPUT_DIR from nnunet_convert_infer_sbatch.sh,
 #      OUT_DIR=metrics/nnunet/${EXP}/<DS>/nnunet_out_${CKPT}.
 
@@ -29,7 +30,7 @@ CKPT="${CKPT:-final}"
 EXP="${EXP:-fisbe501_resencL_f0}"
 INPUT_DIR="${INPUT_DIR:-${nnUNet_raw}/${DATASET_NAME}/imagesTs}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/metrics/nnunet/${EXP}/test/nnunet_out_${CKPT}}"
-[[ -f "${RUN_DIR}/checkpoint_${CKPT}.pth" ]] || { echo "Error: ${RUN_DIR}/checkpoint_${CKPT}.pth missing" >&2; exit 1; }
+CKPT_FILE="$(ckpt_file "${CKPT}")" || { echo "Error: ${RUN_DIR}/checkpoint_${CKPT}.{safetensors,pth} missing" >&2; exit 1; }
 
 # Pre-flight: Tiff3DIO falls back to spacing (1,1,1) without a <case>.json sidecar -> 2.27x resampling.
 n_img=$(ls "${INPUT_DIR}"/*_0000.tif | wc -l)
@@ -47,7 +48,7 @@ NPS="${NPS:-4}"
 
 echo "=== predict ${n_img} cases ckpt=${CKPT} -> ${OUT_DIR} $(date) ==="
 nnunet_exec "nnUNetv2_predict -i '${INPUT_DIR}' -o '${OUT_DIR}' -d ${DATASET_ID} -c ${CONFIG} -p ${PLANS} \
-  -tr ${TRAINER} -f ${FOLD} -chk checkpoint_${CKPT}.pth --save_probabilities ${TTA_FLAG} ${CONT_FLAG} \
+  -tr ${TRAINER} -f ${FOLD} -chk $(basename "${CKPT_FILE}") --save_probabilities ${TTA_FLAG} ${CONT_FLAG} \
   -npp ${NPP} -nps ${NPS}"
 ls -la "${OUT_DIR}"
 n_npz=$(ls "${OUT_DIR}"/*.npz | wc -l)

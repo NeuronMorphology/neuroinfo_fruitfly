@@ -15,7 +15,9 @@
 # resumes; chain several 12 h jobs with --dependency=afterany:<prev> (see nnunet_submit_train.sh).
 # 1000 epochs x ~143.6 s (L40S) ~= 40 h -> 4 x 12 h jobs (each restart costs ~25 min: startup + <=10 epochs).
 #
-# When training has finished (checkpoint_final.pth), the job instead runs the post-training
+# NNUNET_FLAVOR=master trains with nnU-Net master instead of 2.8.1 (see nnunet_common.sh).
+#
+# When training has finished (checkpoint_final.{pth,safetensors}), the job instead runs the post-training
 # validation exports needed for decode tuning, keeping both checkpoints' probabilities:
 #   fold_0/validation_final/<case>.npz   (checkpoint_final, written by --npz at the end of training)
 #   fold_0/validation_best/<case>.npz    (checkpoint_best, via --val --val_best --npz)
@@ -41,14 +43,14 @@ start_gpu_logger "train_${TRAINER}_f${FOLD}"
 stage_preprocessed
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
-if [[ ! -f "${RUN_DIR}/checkpoint_final.pth" ]]; then
+if ! ckpt_file final >/dev/null; then
   echo "=== train (--c) $(date) nnUNet_n_proc_DA=${nnUNet_n_proc_DA} ==="
   # --c: resume from checkpoint_latest if present (starts fresh with a warning otherwise).
   # --npz: the final validation also writes per-case probabilities (needed for instance decoding).
   nnunet_exec "${TRAIN_CMD} --npz --c"
 fi
 
-[[ -f "${RUN_DIR}/checkpoint_final.pth" ]] || { echo "Error: no checkpoint_final.pth after training" >&2; exit 1; }
+ckpt_file final >/dev/null || { echo "Error: no checkpoint_final.{safetensors,pth} after training" >&2; exit 1; }
 
 if [[ ! -f "${RUN_DIR}/validation_final/summary.json" ]]; then
   if [[ ! -f "${RUN_DIR}/validation/summary.json" ]] || ! ls "${RUN_DIR}"/validation/*.npz >/dev/null 2>&1; then

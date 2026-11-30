@@ -162,6 +162,31 @@ SPLIT=$DS GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
 - 63x predict is CPU-bound (resampling + compressing native-grid probabilities), so GPU utilization is low.
   If it is cancelled, resubmit the same command: `CONTINUE=1` skips finished cases.
 
+## Baseline on nnU-Net master (`NNUNET_FLAVOR=master`, started 2026-11-30)
+
+Goal: one nnU-Net. Check that master (`nnUNet_ssl/` @ ced6fd7, 2.9 dev, `env/nnssl.ext3`) reproduces the 2.8.1
+baseline, then retrain the baseline on master. `NNUNET_FLAVOR=master` (in `nnunet_common.sh`) switches the same
+sbatch scripts to the nnssl overlay, `fisbe/nnUNet_preprocessed_ssl` (identical ResEnc-L plans + splits, plus master's
+`fg_sampling` store) and `metrics/nnunet/nnUNet_results_master`. Master writes `checkpoint_*.safetensors` and reads
+2.8.1 `.pth`; the scripts accept either (`ckpt_file`). `nnUNetTrainer_ckpt10` is found via `nnUNet_extTrainer` as before.
+
+1. **Option 1: 2.8.1 `checkpoint_final.pth` predicted by master** (EXP `fisbe501_resencL_f0_masterpred`):
+   ```bash
+   NNUNET_FLAVOR=master nnUNet_results=$PWD/metrics/nnunet/nnUNet_results EXP=fisbe501_resencL_f0_masterpred \
+     CKPT=final sbatch --export=ALL sbatch/nnunet/nnunet_predict_sbatch.sh
+   SPLIT=test EXP=fisbe501_resencL_f0_masterpred NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 T_C=0.5 MIN_CORE=0 \
+     RM_LIST="1500 500 800" sbatch --dependency=afterok:<predict> --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
+   # probabilities vs the 2.8.1 run: nnunet_work_folder/compare_npz.py --a <2.8.1 nnunet_out_final> --b <master one>
+   ```
+2. **Option 2: retrain on master** (EXP `fisbe501_resencL_f0_master`): same recipe (1 × L40S, ckpt10, ResEnc-L, fold 0,
+   1000 epochs), `NNUNET_FLAVOR=master bash sbatch/nnunet/nnunet_submit_train.sh 5`, then the same val grid
+   (`val_tune_grid.txt`) and the val-selected setting on test.
+
+| Step | Job / status |
+|---|---|
+| Option 1 predict / decode-eval / compare | pending |
+| Option 2 train chain / val grid / test | pending (after Option 1 is reported) |
+
 ## Next upgrades (after the first result)
 
 1. Overlap-aware output: overlap voxels go to both neighbouring instances, written as layered channels.
