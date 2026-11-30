@@ -13,6 +13,7 @@ fisbe/
 metrics/
 *.swc
 lm2lineage/runs/brain_smoke/r_small
+papers/
 
 /data
 /skeletons
