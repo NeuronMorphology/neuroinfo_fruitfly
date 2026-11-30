@@ -4,6 +4,7 @@ import {
   listPredictionSets,
   listSamples,
   PredictionSet,
+  refreshSamples,
   SampleInfo,
   SampleRef,
 } from "./api/client";
@@ -13,11 +14,12 @@ import { MetricsPanel } from "./components/MetricsPanel";
 import { OrthoSliceViewer } from "./components/OrthoSliceViewer";
 import { SampleBrowser } from "./components/SampleBrowser";
 import { SizeHistograms } from "./components/SizeHistograms";
+import { SyntheticGenerator } from "./components/SyntheticGenerator";
 import { VolumeViewer3D } from "./components/VolumeViewer3D";
 import { useSampleMeta, useSampleMetrics } from "./hooks/useSample";
 import "./App.css";
 
-type Tab = "slices" | "3d" | "aggregate" | "sizes";
+type Tab = "slices" | "3d" | "aggregate" | "sizes" | "synthetic";
 
 function sameSample(a: SampleRef | null, b: SampleInfo): boolean {
   return a != null && a.name === b.name && a.dataset === b.dataset;
@@ -26,6 +28,10 @@ function sameSample(a: SampleRef | null, b: SampleInfo): boolean {
 function App() {
   const [samples, setSamples] = useState<SampleInfo[]>([]);
   const [samplesLoading, setSamplesLoading] = useState(true);
+  // Bumped after a server rescan so the sample list refetches.
+  const [samplesVersion, setSamplesVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [selected, setSelected] = useState<SampleRef | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("3d");
   // Cross-sample tabs mount on first visit only: their requests scan every
@@ -109,9 +115,20 @@ function App() {
       cancelled = true;
     };
     // Intentionally omit `selected` so changing the sample does not refetch;
-    // only prediction-set changes (and the initial null) drive this effect.
+    // only prediction-set changes, a rescan, and the initial null drive this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [predictionSet]);
+  }, [predictionSet, samplesVersion]);
+
+  const handleRefreshSamples = () => {
+    setRefreshing(true);
+    setRefreshError(null);
+    refreshSamples()
+      .then(() => setSamplesVersion((v) => v + 1))
+      .catch((err: unknown) =>
+        setRefreshError(err instanceof Error ? err.message : String(err)),
+      )
+      .finally(() => setRefreshing(false));
+  };
 
   useEffect(() => {
     setVisitedTabs((prev) =>
@@ -199,9 +216,21 @@ function App() {
           >
             Instance sizes
           </button>
+          <button
+            type="button"
+            className={
+              activeTab === "synthetic"
+                ? "app-main__tab app-main__tab--active"
+                : "app-main__tab"
+            }
+            onClick={() => setActiveTab("synthetic")}
+            title="Generate a synthetic tube sample from adjustable generator knobs"
+          >
+            Synthetic
+          </button>
         </div>
 
-        {predictionSets.length > 0 && (
+        {predictionSets.length > 0 && activeTab !== "synthetic" && (
           <label className="app-main__pred-set">
             <span className="app-main__pred-set-label">Predictions</span>
             <select
@@ -215,6 +244,7 @@ function App() {
                 const groups: { label: string; source: string }[] = [
                   { label: "BiaPy", source: "biapy" },
                   { label: "PatchPerPix", source: "ppp" },
+                  { label: "nnU-Net", source: "nnunet" },
                 ];
                 return groups
                   .map(({ label, source }) => {
@@ -253,7 +283,16 @@ function App() {
           <SizeHistograms predictionSet={predictionSet} />
         </div>
       )}
-      {activeTab !== "aggregate" && activeTab !== "sizes" && (
+      {/* Synthetic keeps its knobs across tab switches; its viewers unmount when hidden. */}
+      {visitedTabs.has("synthetic") && (
+        <div hidden={activeTab !== "synthetic"}>
+          <SyntheticGenerator
+            selected={selected}
+            active={activeTab === "synthetic"}
+          />
+        </div>
+      )}
+      {(activeTab === "slices" || activeTab === "3d") && (
         <>
           {!selected && (
             <p className="app-main__placeholder">
@@ -289,6 +328,7 @@ function App() {
                   if (!set) return "Predicted instances";
                   if (set.kind === "numinst") return "Predicted numinst";
                   if (set.source === "ppp") return "Predicted instances (PatchPerPix)";
+                  if (set.source === "nnunet") return "Predicted instances (nnU-Net)";
                   return "Predicted instances";
                 })()
               }
@@ -316,13 +356,18 @@ function App() {
           selected={selected}
           onSelect={setSelected}
           loading={samplesLoading}
+          onRefresh={handleRefreshSamples}
+          refreshing={refreshing}
+          refreshError={refreshError}
         />
       }
       main={main}
       rightPanel={
-        // Aggregate / Instance sizes already cover all samples; hide the
-        // per-sample metrics column beside those tabs.
-        activeTab === "aggregate" || activeTab === "sizes" ? undefined : (
+        // Aggregate / Instance sizes already cover all samples and Synthetic has
+        // its own stats; hide the per-sample metrics column beside those tabs.
+        activeTab === "aggregate" ||
+        activeTab === "sizes" ||
+        activeTab === "synthetic" ? undefined : (
           <MetricsPanel
             sampleName={
               selected ? `${selected.dataset}/${selected.name}` : null

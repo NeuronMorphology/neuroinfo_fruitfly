@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from config import WEB_STAGE_DIR
+from config import SYNTH_PREVIEW_DIR, WEB_STAGE_DIR
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -90,6 +90,8 @@ def ensure_local(src: Path) -> Path:
     src = src.resolve()
     if not src.exists():
         return src
+    if src.is_relative_to(SYNTH_PREVIEW_DIR):
+        return src   # Synthetic-tab previews are written on local disk already
 
     key = _stable_key(src)
     if _is_staged(src, key):

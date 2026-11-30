@@ -12,12 +12,12 @@ from functools import lru_cache
 
 import numpy as np
 
-from services import biapy_loader, ppp_loader
+from services import biapy_loader, nnunet_loader, ppp_loader
 from services.aggregate_metrics import (
-    GROUP_KEYS,
     _group_for_stem,
     _lookup_by_namespaced,
     _lookup_unique_basename,
+    group_keys,
 )
 from services.local_stage import ensure_local
 from services.predictions import stems_with_predictions
@@ -83,7 +83,12 @@ def _instance_sizes_from_labels(volume: np.ndarray) -> np.ndarray:
 def _sample_histogram(
     stem: str, set_id: str, *, is_ppp: bool
 ) -> dict | None:
-    if is_ppp:
+    if nnunet_loader.is_nnunet_set(set_id):
+        try:
+            volume = nnunet_loader.load_labels(stem, set_id)
+        except (OSError, KeyError, ValueError):
+            volume = None
+    elif is_ppp:
         volume = _load_ppp_instance_labels(stem, set_id)
     else:
         volume = _load_biapy_labels(stem, set_id)
@@ -106,8 +111,8 @@ def _empty_payload(set_id: str | None, *, applicable: bool, reason: str | None) 
         "applicable": applicable,
         "reason": reason,
         "bin_edges": _bin_edges_list(),
-        "groups": {k: {"samples": []} for k in GROUP_KEYS},
-        "groupOrder": list(GROUP_KEYS),
+        "groups": {k: {"samples": []} for k in group_keys()},
+        "groupOrder": list(group_keys()),
     }
 
 
@@ -146,7 +151,8 @@ def get_instance_size_histograms(prediction_set: str | None) -> dict:
 
     by_namespaced = _lookup_by_namespaced()
     by_unique = _lookup_unique_basename()
-    buckets: dict[str, list[dict]] = {k: [] for k in GROUP_KEYS}
+    keys = group_keys()
+    buckets: dict[str, list[dict]] = {k: [] for k in keys}
 
     for stem in stems:
         mapped = _group_for_stem(stem, by_namespaced, by_unique)
@@ -172,6 +178,6 @@ def get_instance_size_histograms(prediction_set: str | None) -> dict:
         "applicable": True,
         "reason": None,
         "bin_edges": _bin_edges_list(),
-        "groups": {k: {"samples": buckets[k]} for k in GROUP_KEYS},
-        "groupOrder": list(GROUP_KEYS),
+        "groups": {k: {"samples": buckets[k]} for k in keys},
+        "groupOrder": list(keys),
     }

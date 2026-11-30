@@ -16,7 +16,7 @@ from typing import Literal
 
 from PIL import Image
 
-from config import FISBE_MIPS_ROOT
+from config import FISBE_MIPS_ROOT, SYNTH_PREVIEW_DATASET
 from services.sample_list import SampleEntry
 
 MipHalf = Literal["full", "raw", "gt"]
@@ -24,6 +24,10 @@ MipHalf = Literal["full", "raw", "gt"]
 
 def fisbe_mip_path(entry: SampleEntry) -> Path:
     """On-disk location of a sample's pre-generated MIP PNG."""
+    if entry.dataset == SYNTH_PREVIEW_DATASET:   # written by services/synth_worker.py
+        from services.synth_preview import preview_mip_path
+
+        return preview_mip_path(entry.name)
     return FISBE_MIPS_ROOT / entry.dataset / entry.split / f"{entry.name}.png"
 
 

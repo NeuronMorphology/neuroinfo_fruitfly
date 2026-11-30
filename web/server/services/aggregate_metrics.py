@@ -17,21 +17,22 @@ from statistics import fmean, median
 
 from services.metrics import _csv_row_keys, _load_toml_metrics, load_csv_table
 from services.biapy_loader import biapy
-from services import ppp_loader
+from services import nnunet_loader, ppp_loader
 from services.fisbe_metrics import FISBE_LEADERBOARD_SPECS, _as_number
 from services.ppp_metrics import load_ppp_instances_summary_table
-from services.sample_list import KNOWN_DATASETS, parse_sample_list
+from services.sample_list import get_split_records, record_dataset_names
 
 # Detection thresholds the CSV carries a full column group for.
 THRESHOLD_CHOICES = ("0.3", "0.5", "0.75")
 DEFAULT_THRESHOLD = "0.5"
 
-_DATASETS = KNOWN_DATASETS
 _SPLITS = ("test", "val")
-# Stable table order: test×datasets then val×datasets.
-GROUP_KEYS: tuple[str, ...] = tuple(
-    f"{split}/{dataset}" for split in _SPLITS for dataset in _DATASETS
-)
+
+
+def group_keys() -> tuple[str, ...]:
+    """Stable table order: test×datasets then val×datasets."""
+    datasets = record_dataset_names()
+    return tuple(f"{split}/{dataset}" for split in _SPLITS for dataset in datasets)
 
 # Alias: Aggregate heatmap columns = FISBe website leaderboard names.
 METRIC_SPECS: tuple[dict, ...] = FISBE_LEADERBOARD_SPECS
@@ -102,13 +103,13 @@ def _dataset_of(stem: str) -> str | None:
     if "/" not in stem:
         return None
     dataset, _ = stem.split("/", 1)
-    return dataset if dataset in _DATASETS else None
+    return dataset if dataset in record_dataset_names() else None
 
 
 def _lookup_by_namespaced() -> dict[str, tuple[str, str]]:
     """``{dataset}/{name}`` → (fisbe_split, dataset)."""
     out: dict[str, tuple[str, str]] = {}
-    for entry in parse_sample_list():
+    for entry in get_split_records():
         out[f"{entry.dataset}/{entry.name}"] = (entry.split, entry.dataset)
     return out
 
@@ -117,7 +118,7 @@ def _lookup_unique_basename() -> dict[str, tuple[str, str]]:
     """basename → (fisbe_split, dataset) only when the basename is unique."""
     counts: dict[str, int] = {}
     first: dict[str, tuple[str, str]] = {}
-    for entry in parse_sample_list():
+    for entry in get_split_records():
         counts[entry.name] = counts.get(entry.name, 0) + 1
         first.setdefault(entry.name, (entry.split, entry.dataset))
     return {name: first[name] for name, n in counts.items() if n == 1}
@@ -149,7 +150,7 @@ def _group_for_stem(
 
     if fisbe_split not in _SPLITS:
         return None
-    if dataset not in _DATASETS:
+    if dataset not in record_dataset_names():
         return None
     return f"{fisbe_split}/{dataset}", base
 
@@ -178,9 +179,10 @@ def _partition_aggregate(
         if by_unique_basename is not None
         else _lookup_unique_basename()
     )
-    buckets: dict[str, list[str]] = {k: [] for k in GROUP_KEYS}
+    keys = group_keys()
+    buckets: dict[str, list[str]] = {k: [] for k in keys}
     # row_label → original key in ``values`` (first wins).
-    value_key_for: dict[str, dict[str, str]] = {k: {} for k in GROUP_KEYS}
+    value_key_for: dict[str, dict[str, str]] = {k: {} for k in keys}
 
     for stem in samples:
         mapped = _group_for_stem(stem, by_namespaced, by_unique_basename)
@@ -192,7 +194,7 @@ def _partition_aggregate(
             buckets[group_key].append(row)
 
     groups: dict[str, dict] = {}
-    for key in GROUP_KEYS:
+    for key in keys:
         group_samples = buckets[key]
         group_values = {
             s: values[value_key_for[key][s]] for s in group_samples
@@ -224,8 +226,8 @@ def _empty_aggregate(set_id: str | None, threshold: str, specs: tuple[dict, ...]
         "threshold": threshold,
         "thresholdChoices": list(THRESHOLD_CHOICES),
         "metrics": _metrics_meta(specs),
-        "groups": {k: _empty_group(specs) for k in GROUP_KEYS},
-        "groupOrder": list(GROUP_KEYS),
+        "groups": {k: _empty_group(specs) for k in group_keys()},
+        "groupOrder": list(group_keys()),
     }
 
 
@@ -246,13 +248,21 @@ def _payload(
         "groups": _partition_aggregate(
             samples, values, specs, by_namespaced, by_unique_basename
         ),
-        "groupOrder": list(GROUP_KEYS),
+        "groupOrder": list(group_keys()),
     }
 
 
 def _aggregate_ppp_instances(set_id: str, threshold: str) -> dict:
+    return _aggregate_instances_table(
+        set_id, threshold, load_ppp_instances_summary_table(set_id)
+    )
+
+
+def _aggregate_instances_table(
+    set_id: str, threshold: str, table: dict[str, dict]
+) -> dict:
+    """Heatmap payload from a ``{sample_id: parsed evalinstseg TOML}`` table (PPP / nnU-Net)."""
     specs = PPP_INSTANCE_METRIC_SPECS
-    table = load_ppp_instances_summary_table(set_id)
     if not table:
         return _empty_aggregate(set_id, threshold, specs)
 
@@ -285,6 +295,11 @@ def get_aggregate_metrics(set_id: str | None = None,
     """
     threshold = threshold if threshold in THRESHOLD_CHOICES else DEFAULT_THRESHOLD
 
+    if nnunet_loader.is_nnunet_set(set_id):
+        return _aggregate_instances_table(
+            set_id, threshold, nnunet_loader.load_summary_table(set_id)
+        )
+
     if ppp_loader.is_ppp_set(set_id):
         if set_id and set_id.startswith(ppp_loader.INST_PREFIX):
             return _aggregate_ppp_instances(set_id, threshold)
@@ -311,7 +326,7 @@ def get_aggregate_metrics(set_id: str | None = None,
         )
 
         seen: set[str] = set()
-        for entry in parse_sample_list():
+        for entry in get_split_records():
             # BiaPy rows are flat stems; namespace for grouping.
             stem = f"{entry.dataset}/{entry.name}"
             if stem in seen:

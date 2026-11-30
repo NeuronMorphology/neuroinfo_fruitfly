@@ -62,7 +62,9 @@ def _evaluated_dir(instanced_root: Path) -> Path | None:
     parent of those dataset dirs (tomls live in ``evaluated/.../<dataset>/``).
     If ``instanced_root`` itself ends in a dataset name, strip it first.
     """
-    from services.ppp_loader import _DATASET_DIRS
+    from services.sample_list import dataset_dir_names
+
+    dataset_dirs = dataset_dir_names()
 
     parts = list(instanced_root.parts)
     try:
@@ -70,7 +72,7 @@ def _evaluated_dir(instanced_root: Path) -> Path | None:
     except ValueError:
         return None
     rem = parts[idx + 1 :]
-    if rem and rem[-1] in _DATASET_DIRS:
+    if rem and rem[-1] in dataset_dirs:
         rem = rem[:-1]
     evaluated = Path(*parts[:idx], "evaluated", *rem)
     return evaluated if evaluated.is_dir() else None
@@ -90,7 +92,9 @@ def _instances_toml_path(evaluated_dir: Path, stem: str) -> Path | None:
 
     ``stem`` may be ``dataset/name`` (preferred) or a bare basename.
     """
-    from services.ppp_loader import _DATASET_DIRS
+    from services.sample_list import dataset_dir_names
+
+    dataset_dirs = dataset_dir_names()
 
     if "/" in stem:
         dataset, base = stem.split("/", 1)
@@ -109,7 +113,7 @@ def _instances_toml_path(evaluated_dir: Path, stem: str) -> Path | None:
         return matches[0]
     # Bare stem under any dataset subdir.
     base = stem.rsplit("/", 1)[-1]
-    for dataset in sorted(_DATASET_DIRS):
+    for dataset in sorted(dataset_dirs):
         nested = evaluated_dir / dataset
         preferred = nested / f"{base}_vote_instances_cldice_greedy.toml"
         if preferred.is_file():
@@ -317,22 +321,26 @@ def _stem_from_vote_toml(path: Path) -> str | None:
 
 def _sample_id_from_vote_toml(path: Path, evaluated_root: Path) -> str | None:
     """Return ``dataset/stem`` when nested, else bare stem (legacy flat)."""
-    from services.ppp_loader import _DATASET_DIRS
+    from services.sample_list import dataset_dir_names
+
+    dataset_dirs = dataset_dir_names()
 
     base = _stem_from_vote_toml(path)
     if not base:
         return None
     parent = path.parent
-    if parent.name in _DATASET_DIRS and parent.parent == evaluated_root:
+    if parent.name in dataset_dirs and parent.parent == evaluated_root:
         return f"{parent.name}/{base}"
     return base
 
 
 def _iter_vote_tomls(evaluated: Path):
     """Yield vote-instances tomls under nested dataset dirs, then flat legacy."""
-    from services.ppp_loader import _DATASET_DIRS
+    from services.sample_list import dataset_dir_names
 
-    for dataset in sorted(_DATASET_DIRS):
+    dataset_dirs = dataset_dir_names()
+
+    for dataset in sorted(dataset_dirs):
         nested = evaluated / dataset
         if nested.is_dir():
             yield from sorted(nested.glob("*_vote_instances*.toml"))

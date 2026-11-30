@@ -172,6 +172,10 @@ def get_sample_metrics(stem: str, set_id: str | None = None) -> dict:
 
     if ppp_loader.is_ppp_set(set_id):
         return get_ppp_sample_metrics(stem, set_id)
+    from services import nnunet_loader
+
+    if nnunet_loader.is_nnunet_set(set_id):
+        return nnunet_loader.get_sample_metrics(stem, set_id)
     bare = stem.rsplit("/", 1)[-1]
     try:
         result_root = biapy.resolve_prediction_set_root(set_id)

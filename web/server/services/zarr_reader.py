@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
@@ -46,8 +47,25 @@ _DEFAULT_VOXEL_SIZE_UM: dict[str, tuple[float, float, float]] = {
     "himanshu_r044": (0.44, 0.44, 0.44),
     "simple_v1": (0.44, 0.44, 0.44),
     "simple_v2": (0.44, 0.44, 0.44),
+    "synth_preview": (0.44, 0.44, 0.44),
 }
 _FALLBACK_VOXEL_SIZE_UM = (0.44, 0.44, 0.44)
+
+# Magnification when the zarr has no ``objective`` root attr and no ``-<N>x-`` in its name /
+# ``source_s3_key``. FISBe is "a subset of 101 images from the '40x Gen1' set" of FlyLight MCFO
+# (FISBe datasheet); the simple / synth sets are generated, not imaged.
+_DEFAULT_MAGNIFICATION: dict[str, str] = {
+    "completely": "40x",
+    "partly": "40x",
+    "synth_vh": "synthetic",
+    "synth_vh_u8": "synthetic",
+    "1k_v1": "synthetic",
+    "1k_v1_u8": "synthetic",
+    "simple_v1": "synthetic",
+    "simple_v2": "synthetic",
+    "synth_preview": "synthetic",
+}
+_OBJECTIVE_IN_NAME = re.compile(r"-(\d{2,3})x-")
 
 # gt_instances stores each neuron mask in a separate channel (CZYX, uint8 labels).
 # When building the 3D overlay we merge all channels into one colored volume; this
@@ -131,14 +149,65 @@ def resolve_voxel_size_um(
     return _DEFAULT_VOXEL_SIZE_UM.get(dataset, _FALLBACK_VOXEL_SIZE_UM)
 
 
+def _root_attrs(zarr_path: Path) -> dict:
+    try:
+        return dict(zarr.open_group(str(zarr_path), mode="r").attrs)
+    except Exception:
+        _logger.debug("root attrs unread for %s", zarr_path, exc_info=True)
+        return {}
+
+
+def resolve_magnification(zarr_path: Path, dataset: str, attrs: dict) -> str | None:
+    """Objective such as ``"20x"`` / ``"63x, resampled"``, ``"synthetic"``, or None if unknown.
+
+    Order: root attr ``objective``, then ``-<N>x-`` in ``source_s3_key`` or the zarr name (FlyLight
+    file names), then the per-dataset default. ``, resampled`` marks zarrs written by
+    ``resample_himanshu_zarr.py`` (root attr ``resampled_from``).
+    """
+    objective = attrs.get("objective")
+    if not objective:
+        for text in (attrs.get("source_s3_key"), Path(zarr_path).name):
+            match = _OBJECTIVE_IN_NAME.search(str(text or ""))
+            if match:
+                objective = f"{match.group(1)}x"
+                break
+    if not objective:
+        return _DEFAULT_MAGNIFICATION.get(dataset)
+    objective = str(objective)
+    return f"{objective}, resampled" if attrs.get("resampled_from") else objective
+
+
+def _array_format(arr: zarr.Array, attrs: dict) -> dict:
+    """Storage format of ``arr``: zarr version, dtype, chunks, compressor."""
+    compressor = None
+    codecs = getattr(arr, "compressors", None) or ()
+    if codecs:
+        codec = codecs[0]
+        name = getattr(codec, "codec_id", None) or type(codec).__name__.lower()
+        cname = getattr(codec, "cname", None)
+        cname = getattr(cname, "value", cname)
+        compressor = f"{name}/{cname}" if cname else str(name)
+    shift = attrs.get("raw_u8_shift")
+    return {
+        "zarr_format": int(arr.metadata.zarr_format),
+        "dtype": str(arr.dtype),
+        "chunks": [int(c) for c in arr.chunks],
+        "compressor": compressor,
+        # uint8 raw stored as ``min(raw >> shift, 255)`` (20x MCFO sets).
+        "u8_shift": int(shift) if isinstance(shift, (int, float)) else None,
+    }
+
+
 def get_volume_meta(zarr_path: Path, dataset: str = "completely") -> dict:
-    """Return shapes, dtypes, and voxel size for raw and gt_instances arrays.
+    """Return shapes, dtypes, voxel size, magnification and raw storage format.
 
     ``gt_instances`` is ``None`` when the array is absent (e.g. himanshu raw-only).
     ``voxel_size_um`` is always ``[vx, vy, vz]`` in microns (X, Y, Z).
+    ``magnification`` is None when neither the zarr nor the dataset says.
     """
     raw = open_cached_array(zarr_path, RAW_KEY)
     vx, vy, vz = resolve_voxel_size_um(zarr_path, dataset)
+    attrs = _root_attrs(zarr_path)
     meta: dict = {
         "raw": {
             "shape": list(raw.shape),
@@ -146,6 +215,8 @@ def get_volume_meta(zarr_path: Path, dataset: str = "completely") -> dict:
         },
         "gt_instances": None,
         "voxel_size_um": [vx, vy, vz],
+        "magnification": resolve_magnification(zarr_path, dataset, attrs),
+        "raw_format": _array_format(raw, attrs),
     }
     try:
         gt = open_cached_array(zarr_path, GT_KEY)

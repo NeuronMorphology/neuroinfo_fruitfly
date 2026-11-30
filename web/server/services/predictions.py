@@ -7,6 +7,8 @@ The web viewer overlays a sample's *predicted* instances from a selected
   default ``biapy_work_folder/results`` + ``metrics/biapy``).
 * **PatchPerPix** — experiment dirs under ``PPP_EXPERIMENTS_BASE``
   (``services/ppp_loader``), exposing ``numinst`` and ``instances`` overlays.
+* **nnU-Net** — decoded instances under ``NNUNET_RESULTS_BASE``
+  (``services/nnunet_loader``), ids prefixed ``nnunet:``.
 
 Each set carries a ``source`` (``"biapy"`` | ``"ppp"``) and a globally-unique
 ``id``. BiaPy ids are repo-relative paths (so ``biapy_work_folder/results/...`` and
@@ -19,7 +21,7 @@ the individual endpoints stay source-agnostic.
 
 from __future__ import annotations
 
-from services import biapy_loader, ppp_loader
+from services import biapy_loader, nnunet_loader, ppp_loader
 from services.ttl_cache import ttl_cache
 from services.volume_pipeline import VolumeBytesResult
 
@@ -34,7 +36,11 @@ def list_prediction_sets() -> list[dict]:
         {**s, "source": "biapy", "kind": "instances"}
         for s in biapy_loader.list_prediction_sets()
     ]
-    return biapy_sets + ppp_loader.discover_prediction_sets()
+    return (
+        biapy_sets
+        + ppp_loader.discover_prediction_sets()
+        + nnunet_loader.discover_prediction_sets()
+    )
 
 
 def stems_with_predictions_any() -> set[str]:
@@ -42,6 +48,7 @@ def stems_with_predictions_any() -> set[str]:
     return (
         biapy_loader.stems_with_predictions_any()
         | ppp_loader.stems_with_predictions_any()
+        | nnunet_loader.stems_with_predictions_any()
     )
 
 
@@ -56,6 +63,8 @@ def stems_with_predictions(set_id: str | None = None) -> set[str]:
         return stems_with_predictions_any()
     if ppp_loader.is_ppp_set(set_id):
         return ppp_loader.stems_for_set(set_id)
+    if nnunet_loader.is_nnunet_set(set_id):
+        return nnunet_loader.stems_for_set(set_id)
     try:
         root = biapy_loader.biapy.resolve_prediction_set_root(set_id)
     except (FileNotFoundError, ValueError):
@@ -101,6 +110,8 @@ def has_predicted_instances(stem: str, set_id: str | None = None) -> bool:
         return stem in stems_with_predictions_any()
     if ppp_loader.is_ppp_set(set_id):
         return ppp_loader.has_predicted_instances(stem, set_id)
+    if nnunet_loader.is_nnunet_set(set_id):
+        return nnunet_loader.has_predicted_instances(stem, set_id)
     return biapy_loader.has_predicted_instances(stem, set_id)
 
 
@@ -110,6 +121,8 @@ def get_predicted_instances_meta(
     """Predicted-instances metadata for ``stem`` in the given set."""
     if ppp_loader.is_ppp_set(set_id):
         return ppp_loader.get_predicted_instances_meta(stem, set_id)
+    if nnunet_loader.is_nnunet_set(set_id):
+        return nnunet_loader.get_predicted_instances_meta(stem, set_id)
     return biapy_loader.get_predicted_instances_meta(_bare_stem(stem), set_id)
 
 
@@ -122,6 +135,10 @@ def predicted_instances_to_bytes(
     """Load and downsample the selected set's predicted overlay for ``stem``."""
     if ppp_loader.is_ppp_set(set_id):
         return ppp_loader.predicted_instances_to_bytes(
+            stem, max_size, set_id, min_size
+        )
+    if nnunet_loader.is_nnunet_set(set_id):
+        return nnunet_loader.predicted_instances_to_bytes(
             stem, max_size, set_id, min_size
         )
     return biapy_loader.predicted_instances_to_bytes(

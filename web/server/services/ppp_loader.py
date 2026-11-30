@@ -34,6 +34,7 @@ import numpy as np
 
 from config import PPP_EXPERIMENTS_BASE
 from services.local_stage import ensure_local
+from services.sample_list import dataset_dir_names, get_split_records
 from services.ttl_cache import ttl_cache
 from services.volume_pipeline import (
     VolumeBytesResult,
@@ -51,18 +52,7 @@ _VOTE_DATASET = "vote_instances"
 # Prefer val then test when a stem exists under both leaves and FISBe split is unknown.
 _SPLITS = ("val", "test")
 # List-mode nests HDFs under {dataset}/; set roots / evaluated leaves omit this.
-_DATASET_DIRS = frozenset({
-    "completely",
-    "partly",
-    "synth_vh",
-    "synth_vh_u8",
-    "1k_v1",
-    "1k_v1_u8",
-    "himanshu",
-    "himanshu_r044",
-    "simple_v1",
-    "simple_v2",
-})
+# The names are sample_list.KNOWN_DATASETS plus every dataset found under fisbe/.
 
 
 # --- discovery -------------------------------------------------------------
@@ -288,14 +278,13 @@ def _split_of_root(root: Path) -> str | None:
 @lru_cache(maxsize=1)
 def _stem_to_fisbe_split() -> dict[str, str]:
     """Map ``{dataset}/{name}`` (and bare name when unique) → FISBe split."""
-    from services.sample_list import parse_sample_list
-
+    entries = get_split_records()
     out: dict[str, str] = {}
     bare_counts: dict[str, int] = {}
-    for entry in parse_sample_list():
+    for entry in entries:
         out[f"{entry.dataset}/{entry.name}"] = entry.split
         bare_counts[entry.name] = bare_counts.get(entry.name, 0) + 1
-    for entry in parse_sample_list():
+    for entry in entries:
         if bare_counts.get(entry.name, 0) == 1 and entry.name not in out:
             out[entry.name] = entry.split
     return out
@@ -392,8 +381,9 @@ def discover_prediction_sets() -> list[dict]:
             instanced_base = exp_dir / split / "instanced"
             if instanced_base.is_dir():
                 param_dirs: set[Path] = set()
+                dataset_dirs = dataset_dir_names()
                 for parent in _find_hdf_parents(instanced_base):
-                    if parent.name in _DATASET_DIRS:
+                    if parent.name in dataset_dirs:
                         parent = parent.parent
                     param_dirs.add(parent)
                 for param_dir in sorted(param_dirs):
@@ -523,6 +513,7 @@ def _set_stems(kind: str, root: Path) -> set[str]:
     so colliding basenames across datasets stay distinct.
     """
     stems: set[str] = set()
+    dataset_dirs = dataset_dir_names()
     if kind == "numinst":
         paths = [
             p
@@ -531,7 +522,7 @@ def _set_stems(kind: str, root: Path) -> set[str]:
         ]
         for p in paths:
             bare = p.name[: -len(".zarr")]
-            if p.parent != root and p.parent.name in _DATASET_DIRS:
+            if p.parent != root and p.parent.name in dataset_dirs:
                 stems.add(f"{p.parent.name}/{bare}")
             else:
                 stems.add(bare)
@@ -539,7 +530,7 @@ def _set_stems(kind: str, root: Path) -> set[str]:
     for p in root.glob("*.hdf"):
         stems.add(p.stem)
     for p in root.glob("*/*.hdf"):
-        if p.parent.name in _DATASET_DIRS:
+        if p.parent.name in dataset_dirs:
             stems.add(f"{p.parent.name}/{p.stem}")
         else:
             stems.add(p.stem)

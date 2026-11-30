@@ -100,7 +100,9 @@ Outputs under `metrics/biapy/...` and `biapy_work_folder/results/...` are consum
 See `web/README.md`. Two processes:
 - `web/server/` — FastAPI; reads Zarr and serves slices/MIPs/downsampled volumes (it never ships
   full volumes to the browser). Run: `uvicorn main:app --reload --port 8000`. Configured via
-  `FISBE_ROOT`, `SAMPLE_LIST_PATH`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Zarr
+  `FISBE_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Datasets are discovered by
+  scanning `fisbe/<dataset>/{train,val,test}/*.zarr` (`services/sample_list.py`) at start and on the
+  sidebar **Refresh** button — no per-dataset registration in the web code. Zarr
   access logic is in `web/server/services/zarr_reader.py`; BiaPy overlay loading in
   `services/biapy_loader.py` (shares helpers with `ipynb/scripts/biapy.py`).
 - `web/client/` — Vite + React + TS. `npm install` then `npm run dev` (port 5173). The 3D viewer is

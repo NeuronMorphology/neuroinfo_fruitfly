@@ -19,6 +19,7 @@ import {
   DISPLAY_MAX,
   DISPLAY_MIN,
 } from "../utils/displayAdjust";
+import { sampleAcquisitionLine } from "../utils/sampleInfo";
 import { SliceImage } from "./SliceImage";
 import "./OrthoSliceViewer.css";
 
@@ -417,17 +418,13 @@ export function OrthoSliceViewer({
 
       <p className="ortho-viewer__meta">
         Raw shape (C,Z,Y,X): {meta.raw.shape.join(" × ")}
-        {meta.voxel_size_um
-          ? ` · voxel µm (X,Y,Z): ${meta.voxel_size_um
-              .map((v) => v.toFixed(3))
-              .join(" × ")}`
-          : ""}
         {hasGt && meta.gt_instances
           ? ` · GT instances: ${meta.gt_instances.shape[0]} channel${
               meta.gt_instances.shape[0] !== 1 ? "s" : ""
             }`
           : " · no GT"}
       </p>
+      <p className="ortho-viewer__meta">{sampleAcquisitionLine(meta)}</p>
     </div>
   );
 }

@@ -22,6 +22,9 @@ FISBE_MIPS_ROOT = Path(
     os.environ.get("FISBE_MIPS_ROOT", FISBE_ROOT.parent / "mips")
 ).resolve()
 
+# Samples are discovered by scanning FISBE_ROOT.parent (services/sample_list.py). This legacy
+# list is only a split record for datasets whose volumes are gone, so their old metrics still
+# group by split × dataset in the Aggregate / Instance sizes tabs. It never feeds the sidebar.
 SAMPLE_LIST_PATH = Path(
     os.environ.get(
         "SAMPLE_LIST_PATH",
@@ -46,6 +49,17 @@ PPP_EXPERIMENTS_BASE = Path(
     )
 ).resolve()
 
+# Base dir scanned for nnU-Net / nnssl-MAE instance predictions
+# (``<exp>/{val_tune,test}/<setting>/pred/<case>.zarr`` → ``volumes/pred_instance``, scores in
+# ``eval_rm<rm>/``). See ``services/nnunet_loader.py``.
+NNUNET_RESULTS_BASE = Path(
+    os.environ.get("NNUNET_RESULTS_BASE", _REPO_ROOT / "metrics" / "nnunet")
+).resolve()
+# Which rm (min GT size) score files the metrics panel / heatmap read.
+NNUNET_WEB_RM = int(os.environ.get("NNUNET_WEB_RM", "1500"))
+# 1 = list every val-grid setting; default lists test settings + the best val setting per experiment.
+NNUNET_SHOW_VAL_GRID = os.environ.get("NNUNET_SHOW_VAL_GRID", "0").strip().lower() in ("1", "true", "yes")
+
 # Process-wide Zarr chunk cache (zarr.experimental.CacheStore). Soft budget in
 # bytes for decompressed chunks kept in RAM so concurrent raw/gt/RGB reads
 # reuse Blosc-decoded data. Default 2 GiB.
@@ -68,6 +82,32 @@ def _default_stage_dir() -> Path | None:
 
 
 WEB_STAGE_DIR = _default_stage_dir()
+
+# Synthetic tab (services/synth_preview.py): samples generated from the knobs are written as
+# zarrs here and served as dataset ``synth_preview`` (never listed in the sidebar). Default:
+# $SLURM_TMPDIR/synth_preview under SLURM, else web/.synth_preview. Only the newest
+# SYNTH_PREVIEW_KEEP previews stay on disk.
+SYNTH_PREVIEW_DATASET = "synth_preview"
+
+
+def _default_synth_preview_dir() -> Path:
+    raw = os.environ.get("SYNTH_PREVIEW_DIR", "").strip()
+    if raw:
+        return Path(raw).resolve()
+    slurm_tmp = os.environ.get("SLURM_TMPDIR", "").strip()
+    if slurm_tmp:
+        return Path(slurm_tmp).resolve() / "synth_preview"
+    return _SERVER_DIR.parent / ".synth_preview"
+
+
+SYNTH_PREVIEW_DIR = _default_synth_preview_dir()
+SYNTH_PREVIEW_KEEP = max(1, int(os.environ.get("SYNTH_PREVIEW_KEEP", "5")))
+# Presets saved from the Synthetic tab; `generate.py render --params-json <file>` reads them.
+SYNTH_PRESET_DIR = Path(
+    os.environ.get(
+        "SYNTH_PRESET_DIR", _REPO_ROOT / "synthetic" / "simple_tubes" / "presets"
+    )
+).resolve()
 
 CORS_ORIGINS = [
     "http://localhost:5173",

@@ -15,17 +15,21 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
 
 - Node.js 18+ (on Greene this is the `nvm` install at `/scratch/wmz2007/nvm`, loaded by the web SLURM scripts)
 - Python 3.10+ (on Greene this is the base conda env inside the `webdev.ext3` overlay). PatchPerPix **instances** overlays also need `h5py` in that env.
-- FISBe data under `fisbe/` with sibling dataset folders: `completely/`, `partly/`,
-  `synth_vh/`, `synth_vh_u8/`, `1k_v1/`, `1k_v1_u8/`, `himanshu/` (see root README
-  for download instructions). The sample list at
-  `evaluate-instance-segmentation/assets/sample_list_per_split.txt` enumerates all
-  seven. `himanshu` is raw-only (no `gt_instances`). `1k_v1` and `1k_v1_u8` keep
+- FISBe data under `fisbe/` as sibling dataset folders (`completely/`, `partly/`, `himanshu/`,
+  `himanshu_20x/`, … — see root README for download instructions). **Datasets are discovered, not
+  registered:** every `fisbe/<dataset>/` holding `{train,val,test}/<name>.zarr` dirs is listed
+  ([`server/services/sample_list.py`](server/services/sample_list.py)). Folders in other layouts
+  (`nnUNet_*`, `nnssl_*`, `biapy-*`, `mips`, `sqf`) and half-built `*.zarr.partial` outputs are
+  skipped. The scan runs at server start and when you press **Refresh** at the top of the
+  sidebar (`POST /api/samples/refresh`); there is no periodic rescan. The sidebar shows 10
+  samples per page with Previous / Next at the bottom. Voxel size comes from the zarr root attr
+  `voxel_size_um` (0.44 µm isotropic if missing). Raw-only sets such as `himanshu` have no
+  `gt_instances`. `1k_v1` and `1k_v1_u8` keep
   `volumes/raw` and `volumes/gt_instances` as symlinks into SquashFS images; the
   web job mounts those images read-only. `simple_v1` (synthetic tubes, section (9) of
   the sample list) works the same way: `web.sh` mounts the parts in
   `fisbe/simple_v1/source_sqf.txt` (20 images since rev 3; every array is inside them, there are
-  no `fisbe/sqf/simple_v1` shards any more). The sidebar lists val/test and the first 1,000 train
-  samples (section (9)); training samples are stored without confetti. `simple_v2` (section (10)) is mounted the same way
+  no `fisbe/sqf/simple_v1` shards any more); training samples are stored without confetti. `simple_v2` (section (10)) is mounted the same way
   (another 20 images, 40 in total). Its raw
   is 4-bit (0..15), so the display stretches [0, max] instead of percentiles whenever a
   view's max is <= 15 (`services/volume_pipeline.py`).
@@ -121,13 +125,19 @@ npm run dev
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `FISBE_ROOT` | `../../fisbe/completely` | Root for the `completely` dataset (`train/`/`val/`/`test/`). Other datasets resolve as `FISBE_ROOT.parent / <dataset> / …`. |
-| `SAMPLE_LIST_PATH` | `../../evaluate-instance-segmentation/assets/sample_list_per_split.txt` | Train/val/test sample list (completely, partly, synth_vh, synth_vh_u8, 1k_v1, 1k_v1_u8, himanshu) |
+| `SAMPLE_LIST_PATH` | `../../evaluate-instance-segmentation/assets/sample_list_per_split.txt` | Legacy split record, used only for (dataset, split) pairs with no volumes on disk (e.g. `1k_v1`, `synth_vh`), so old runs' metrics still group in the Aggregate / Instance sizes tabs. Never feeds the sidebar. |
 | `BIAPY_RESULTS_BASE` | `../../biapy_work_folder/results` | Primary BiaPy results base (also used for legacy bare prediction-set ids) |
 | `BIAPY_RESULTS_BASES` | `biapy_work_folder/results:metrics/biapy` | Colon-separated list of bases scanned for BiaPy prediction sets (any run dir containing a `per_image_instances` folder). Default includes train-eval runs under `metrics/biapy` alongside `biapy_work_folder/results`. |
 | `BIAPY_RESULT_ROOT` | `../../biapy_work_folder/results/train_3d_instance_segmentation/results/train_3d_instance_segmentation_1` | Default prediction set (used when the client doesn't pick one) |
 | `PPP_EXPERIMENTS_BASE` | `../../metrics/ppp` | Base dir scanned for PatchPerPix prediction sets. Matching `{val,test}/processed/` (numinst) and `{val,test}/instanced/` (instances) leaves are merged into one logical set per ckpt/params. Matches PPP SLURM `--root ../../metrics/ppp`. |
+| `NNUNET_RESULTS_BASE` | `../../metrics/nnunet` | Base dir scanned for nnU-Net / nnssl-MAE instance sets (`services/nnunet_loader.py`): `<exp>/{val_tune,test}/<setting>/pred/<case>.zarr` (`volumes/pred_instance`) from `nnunet_work_folder/decode_instances.py`, scores from `eval_rm<rm>/*.toml`. `val_tune` + `test` of one setting merge into one set `nnunet:<exp>/<setting>`. Lists test settings plus the best val setting (top of `val_tune/ranking_rm<rm>.csv`) per experiment. |
+| `NNUNET_WEB_RM` | `1500` | Which `eval_rm<rm>` score TOMLs the metrics panel / heatmap read for nnU-Net sets. |
+| `NNUNET_SHOW_VAL_GRID` | `0` | `1` lists every validation-grid setting of every nnU-Net experiment (default: frozen/best only). |
 | `WEB_STAGE_DIR` | `$SLURM_TMPDIR/fisbe_web_stage` when under SLURM; else unset | Lazy copy-on-first-open for FISBe zarrs and prediction TIFF/HDF onto node-local SSD. Set to empty to disable. `sbatch/web/web.sh` exports this explicitly. |
 | `WEB_ZARR_CACHE_BYTES` | `2000000000` (~2 GiB) | Process-wide Zarr chunk cache (`CacheStore`) so concurrent raw/RGB/GT reads reuse decompressed Blosc chunks. |
+| `SYNTH_PREVIEW_DIR` | `$SLURM_TMPDIR/synth_preview` under SLURM, else `web/.synth_preview` | Where the **Synthetic** tab writes generated previews (`<id>.zarr`, `<id>_mip.png`, `<id>.json`). |
+| `SYNTH_PREVIEW_KEEP` | `5` | Newest previews kept on disk; older ones are deleted after each generation. |
+| `SYNTH_PRESET_DIR` | `synthetic/simple_tubes/presets` | Where **Save preset** writes `<name>.json` (read by `generate.py render --params-json`). |
 
 
 ## API endpoints
@@ -135,7 +145,7 @@ npm run dev
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/health` | Liveness check |
-| `GET` | `/api/prediction-sets` | List available prediction sets across models. Each carries a `source` (`biapy` \| `ppp`) and `kind`; BiaPy run dirs plus PatchPerPix `numinst`/`instances` overlays. |
+| `GET` | `/api/prediction-sets` | List available prediction sets across models. Each carries a `source` (`biapy` \| `ppp` \| `nnunet`) and `kind`; BiaPy run dirs, PatchPerPix `numinst`/`instances` overlays, and nnU-Net decoded instances. |
 | `GET` | `/api/samples` | List samples with `split`, `dataset`, path status; `has_predicted` is scoped to `prediction_set` when set (dataset-aware for colliding stems) |
 | `GET` | `/api/samples/{name}/meta` | Volume shapes, dtypes, and `voxel_size_um` `[vx,vy,vz]` µm (X,Y,Z). **Required** `dataset` query param. Optional `prediction_set`. `gt_instances` is `null` when absent (himanshu). |
 | `GET` | `/api/samples/{name}/metrics` | Scoring metrics (`dataset` required; `prediction_set` selects the run): curated **FISBe leaderboard** (`leaderboard`: S · avF1 · C · clDiceTP · tp · FS · FM · nPred · nGT), plus raw `tests/metrics` TOML and CSV. |
@@ -143,6 +153,12 @@ npm run dev
 | `GET` | `/api/samples/{name}/slice.png` | 2D slice (`dataset` required; `volume`, `channel`, `axis`, `index`) |
 | `GET` | `/api/samples/{name}/mip.png` | Maximum-intensity projection (`dataset` required; `volume`, `channel`). `volume=raw&channel=all` → RGB raw MIP; `volume=gt&channel=all` → merged colored GT MIP when GT exists. |
 | `GET` | `/api/samples/{name}/volume.bin` | Downsampled 3D volume (`dataset` required; `volume=raw\|gt\|predicted`, `channel`, `max_size`, `prediction_set` for predicted). Headers include `X-Voxel-Size-Um` (original voxel µm; client multiplies by downsample factor for VTK spacing). |
+| `GET` | `/api/synth/schema` | Synthetic tab knobs: every generator field with section, label, help, bounds; built-in and saved preset names. |
+| `GET` | `/api/synth/presets/{name}` | Full geometry / render / noise values of a built-in (`simple_v1`, `simple_v2`) or saved preset. |
+| `POST` | `/api/synth/presets` | Save knob values as `SYNTH_PRESET_DIR/<name>.json` (`409` if it exists and `overwrite` is not set). Returns the path and the `generate.py` / sbatch commands. |
+| `POST` | `/api/synth/preview` | Start generating one sample from `{preset, seed, index, geometry, render, noise}` (`400` on a bad knob, `409` while one runs). Returns `job_id`. |
+| `GET` | `/api/synth/preview/{job_id}` | `running` (with `elapsed_s`), `done` (with stats, timings, resolved parameters) or `error`. The preview is then sample `{job_id}` of dataset `synth_preview` for the endpoints above. |
+| `GET` | `/api/samples/{name}/synth_params` | Seed, index and generator parameters stored with a `simple_v1` / `simple_v2` sample (`dataset` required; `404` for other data). |
 
 ### Physical voxel size (µm)
 
@@ -169,12 +185,11 @@ The **Aggregate** tab renders **one heatmap per FISBe split × dataset** for the
 selected prediction set (e.g. **Test · completely**, **Val · synth_vh**,
 **Test · himanshu**). It ignores the sidebar selection (and hides the
 per-sample **Scoring Metrics** column, which would be redundant). Empty
-tables are omitted in the UI. The sidebar dataset tabs cover
-`completely` / `partly` / `synth_vh` / `synth_vh_u8` / `1k_v1` / `1k_v1_u8` /
-`himanshu`; GT overlays are hidden when `gt_instances` is missing.
+tables are omitted in the UI. The sidebar dataset picker lists every dataset
+found on disk; GT overlays are hidden when `gt_instances` is missing.
 
-Grouping uses namespaced PPP sample IDs `{dataset}/{stem}` plus the FISBe
-sample list for split membership. Row labels are **stem only** (dataset is in
+Grouping uses namespaced PPP sample IDs `{dataset}/{stem}` plus split membership
+from the disk scan (and `SAMPLE_LIST_PATH` for datasets whose volumes are gone). Row labels are **stem only** (dataset is in
 the table title). On disk, evaluated tomls live under
 `evaluated/.../<dataset>/<stem>_vote_instances*.toml`.
 
@@ -200,6 +215,42 @@ Each table closes with its own **mean / median** rows (endpoint field
 `groups.<name>.summary`, with `summary.n` giving how many samples each statistic was
 taken over). They are *derived* rows rather than samples, so they are excluded from
 colour normalisation and render as plain unfilled numbers below a rule.
+
+### Synthetic tab
+
+Tune the synthetic tube generator ([`synthetic/simple_tubes`](../synthetic/simple_tubes), guide
+[`md_guides/dataset/simple_v2_generation.md`](../md_guides/dataset/simple_v2_generation.md)) and look at
+the result before building a dataset.
+
+- **Knobs** (left): every `GeometryParams` / `RenderParams` / `NoiseParams` field, grouped as Volume,
+  Neurons, Paths, Branching, Thickness, Brightness, Haze, Blobs, Confetti, Advanced. Labels, help text
+  and bounds live in `FIELD_META` in [`server/services/synth_preview.py`](server/services/synth_preview.py);
+  a field the generator gains later shows up under Advanced on its own. Knobs that differ from the
+  loaded preset are marked and can be reset one by one.
+- **Start from** a built-in preset (`simple_v1`, `simple_v2`), a saved preset, or **Load from selected
+  sample**: the seed, index and parameters stored with the `simple_v1` / `simple_v2` sample selected in
+  the sidebar (its root attrs, or `fisbe/<dataset>/meta/<name>.json` for the val/test skeletons).
+  Regenerating it gives the stored volume byte for byte.
+- **Generate** runs the real generator (`render.make_sample`) in a separate worker process
+  ([`server/services/synth_worker.py`](server/services/synth_worker.py)), one sample at a time. Same seed
+  and index with one knob changed = the same sample with only that change, since geometry and noise use
+  separate random streams. A full 400 × 600 × 600 volume takes about 15–25 s (generator ~8–10 s, writing
+  and stats a few seconds). **Random** draws a new index (new sample, same knobs). **Bake confetti** is a
+  preview switch (on = as val/test); builds set confetti per split.
+- **Result** (right): the preview opens in the normal 3D and slice viewers (raw channels, GT overlay,
+  MIP strip) as sample `<id>` of the hidden dataset `synth_preview`. The last 5 previews stay available as
+  chips; **knobs** puts a preview's settings back into the panel. Stats: neurons placed vs. target
+  (redraws, skipped), foreground and overlap fractions, the share of foreground left by the PatchPerPix
+  `gt_fg_rm_5` opening with ball(1) (thin tubes vanish there and are under-sampled as crop centres;
+  computed on the voxel list and checked equal to the stored array), haze / blob / confetti summary, a
+  per-channel histogram of raw levels 0–15, and a per-neuron table.
+- **Save preset** writes `synthetic/simple_tubes/presets/<name>.json` (every knob except confetti).
+  Build a dataset from it with
+  `DATASET=<name> PARAMS_JSON=synthetic/simple_tubes/presets/<name>.json sbatch sbatch/ppp/prep/simple/generate_simple_sbatch.sh`,
+  or render directly with `python -m synthetic.simple_tubes.generate render --params-json <file> …`.
+  **Copy JSON** puts the same content on the clipboard.
+
+Needs `scipy` in the `webdev` overlay (installed 2026-11-28).
 
 ### Selecting a prediction set
 

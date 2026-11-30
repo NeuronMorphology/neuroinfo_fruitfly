@@ -3,24 +3,18 @@ import { Dataset, SampleInfo, SampleRef, Split } from "../api/client";
 import "./SampleBrowser.css";
 
 const SPLITS: Split[] = ["train", "val", "test"];
-const DATASET_ORDER: Dataset[] = [
-  "completely",
-  "partly",
-  "synth_vh",
-  "synth_vh_u8",
-  "1k_v1",
-  "1k_v1_u8",
-  "himanshu",
-  "himanshu_r044",
-  "simple_v1",
-  "simple_v2",
-];
+/** Samples shown per sidebar page. */
+const PAGE_SIZE = 10;
 
 interface SampleBrowserProps {
   samples: SampleInfo[];
   selected: SampleRef | null;
   onSelect: (ref: SampleRef) => void;
   loading?: boolean;
+  /** Ask the server to rescan fisbe/ for datasets, then reload the list. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  refreshError?: string | null;
 }
 
 export function SampleBrowser({
@@ -28,15 +22,20 @@ export function SampleBrowser({
   selected,
   onSelect,
   loading,
+  onRefresh,
+  refreshing,
+  refreshError,
 }: SampleBrowserProps) {
   const [activeSplit, setActiveSplit] = useState<Split>("train");
   const [activeDataset, setActiveDataset] = useState<Dataset>("completely");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
 
-  // Only offer a dataset toggle for datasets that are actually present.
+  // Datasets in server order (known datasets first, then new ones A–Z).
   const datasets = useMemo<Dataset[]>(() => {
-    const present = new Set(samples.map((s) => s.dataset));
-    return DATASET_ORDER.filter((d) => present.has(d));
+    const seen = new Set<Dataset>();
+    for (const s of samples) seen.add(s.dataset);
+    return [...seen];
   }, [samples]);
 
   // Keep activeDataset on a tab that exists once samples load.
@@ -54,22 +53,58 @@ export function SampleBrowser({
       .filter((s) => !q || s.name.toLowerCase().includes(q));
   }, [samples, activeDataset, activeSplit, query]);
 
+  // When the list changes (dataset, split, search, reload), show the page that
+  // holds the selected sample, else the first page. Prev/Next do not reset it.
+  useEffect(() => {
+    const idx = selected
+      ? filtered.findIndex(
+          (s) => s.name === selected.name && s.dataset === selected.dataset,
+        )
+      : -1;
+    setPage(idx >= 0 ? Math.floor(idx / PAGE_SIZE) : 0);
+  }, [filtered, selected]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageStart = currentPage * PAGE_SIZE;
+  const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+
   return (
     <div className="sample-browser">
-      {datasets.length > 1 && (
-        <label className="sample-browser__dataset">
-          <span className="sample-browser__dataset-label">Dataset</span>
-          <select
-            value={activeDataset}
-            onChange={(e) => setActiveDataset(e.target.value as Dataset)}
+      <div className="sample-browser__toolbar">
+        {datasets.length > 1 ? (
+          <label className="sample-browser__dataset">
+            <span className="sample-browser__dataset-label">Dataset</span>
+            <select
+              value={activeDataset}
+              onChange={(e) => setActiveDataset(e.target.value)}
+            >
+              {datasets.map((dataset) => (
+                <option key={dataset} value={dataset}>
+                  {dataset}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span className="sample-browser__toolbar-spacer" />
+        )}
+        {onRefresh && (
+          <button
+            type="button"
+            className="sample-browser__refresh"
+            onClick={onRefresh}
+            disabled={refreshing || loading}
+            title="Rescan fisbe/ for new or removed datasets"
           >
-            {datasets.map((dataset) => (
-              <option key={dataset} value={dataset}>
-                {dataset}
-              </option>
-            ))}
-          </select>
-        </label>
+            {refreshing ? "Scanning…" : "Refresh"}
+          </button>
+        )}
+      </div>
+      {refreshError && (
+        <p className="sample-browser__error" title={refreshError}>
+          Refresh failed: {refreshError}
+        </p>
       )}
 
       <div className="sample-browser__tabs">
@@ -108,7 +143,7 @@ export function SampleBrowser({
         <p className="sample-browser__status">Loading samples…</p>
       ) : (
         <ul className="sample-browser__list">
-          {filtered.map((sample) => {
+          {pageItems.map((sample) => {
             const hasPred = Boolean(sample.has_predicted);
             const isSelected =
               selected?.name === sample.name &&
@@ -152,6 +187,30 @@ export function SampleBrowser({
             <li className="sample-browser__status">No samples in this split.</li>
           )}
         </ul>
+      )}
+
+      {!loading && filtered.length > PAGE_SIZE && (
+        <nav className="sample-browser__pager" aria-label="Sample pages">
+          <button
+            type="button"
+            className="sample-browser__page-btn"
+            onClick={() => setPage(currentPage - 1)}
+            disabled={currentPage === 0}
+          >
+            ‹ Previous
+          </button>
+          <span className="sample-browser__page-info">
+            {pageStart + 1}–{pageStart + pageItems.length} of {filtered.length}
+          </span>
+          <button
+            type="button"
+            className="sample-browser__page-btn"
+            onClick={() => setPage(currentPage + 1)}
+            disabled={currentPage >= pageCount - 1}
+          >
+            Next ›
+          </button>
+        </nav>
       )}
     </div>
   );

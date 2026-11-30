@@ -5,16 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from config import CORS_ORIGINS, FISBE_ROOT
-from services import biapy_loader, ppp_loader
+from services import biapy_loader, nnunet_loader, ppp_loader, synth_preview
 from services.local_stage import ensure_local
 from services.predictions import (
     get_predicted_instances_meta,
@@ -29,8 +28,9 @@ from services.metrics import get_sample_metrics
 from services.sample_list import (
     SampleEntry,
     find_sample,
+    get_samples,
     namespaced_stem,
-    parse_sample_list,
+    refresh_samples,
     sample_zarr_path,
 )
 from services.zarr_reader import (
@@ -68,11 +68,6 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=1)
 
 
-@lru_cache(maxsize=1)
-def _cached_samples() -> tuple[SampleEntry, ...]:
-    return tuple(parse_sample_list())
-
-
 @app.get("/api/health")
 def health():
     return {
@@ -82,16 +77,21 @@ def health():
     }
 
 
+@app.on_event("shutdown")
+def _stop_synth_worker():
+    synth_preview.shutdown()
+
+
 @app.get("/api/prediction-sets")
 def prediction_sets():
-    """List prediction sets (BiaPy runs + PatchPerPix overlays) to overlay."""
+    """List prediction sets (BiaPy runs + PatchPerPix + nnU-Net overlays) to overlay."""
     return list_prediction_sets()
 
 
 @app.get("/api/samples")
 def list_samples(prediction_set: str | None = Query(None)):
     """List samples; ``has_predicted`` is scoped to ``prediction_set`` when set."""
-    entries = _cached_samples()
+    entries = get_samples()
     return [
         {
             "split": e.split,
@@ -106,8 +106,26 @@ def list_samples(prediction_set: str | None = Query(None)):
     ]
 
 
+@app.post("/api/samples/refresh")
+def refresh_sample_list():
+    """Rescan the data root for datasets/samples (sidebar Refresh button)."""
+    t0 = time.perf_counter()
+    entries = refresh_samples()
+    # Caches derived from the sample list.
+    ppp_loader._stem_to_fisbe_split.cache_clear()
+    get_instance_size_histograms.cache_clear()
+    counts: dict[str, int] = {}
+    for e in entries:
+        counts[e.dataset] = counts.get(e.dataset, 0) + 1
+    return {
+        "n_samples": len(entries),
+        "datasets": counts,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000),
+    }
+
+
 def _require_sample(name: str, dataset: str) -> SampleEntry:
-    entry = find_sample(name, list(_cached_samples()), dataset=dataset)
+    entry = find_sample(name, get_samples(), dataset=dataset)
     if entry is None:
         raise HTTPException(
             status_code=404,
@@ -290,6 +308,8 @@ async def sample_volume(
             cached_fn = (
                 ppp_loader.predicted_instances_to_bytes
                 if ppp_loader.is_ppp_set(prediction_set)
+                else nnunet_loader.predicted_instances_to_bytes
+                if nnunet_loader.is_nnunet_set(prediction_set)
                 else biapy_loader.predicted_instances_to_bytes
             )
             hits_before = cached_fn.cache_info().hits
@@ -364,3 +384,70 @@ async def sample_volume(
         media_type="application/octet-stream",
         headers=headers,
     )
+
+
+# ---------------------------------------------------------------- Synthetic tab
+# Knobs -> one simple_tubes sample (services/synth_preview.py). The preview is served as
+# dataset ``synth_preview`` by the sample endpoints above (meta, slice, MIP, volume.bin).
+
+
+@app.get("/api/synth/schema")
+def synth_schema():
+    """Knob definitions (sections, fields, bounds, help) and preset names."""
+    return synth_preview.schema()
+
+
+@app.get("/api/synth/presets/{name}")
+def synth_preset(name: str):
+    """Full parameter values of a built-in or saved preset."""
+    try:
+        return synth_preview.get_preset(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"No preset {name}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/synth/presets")
+def synth_save_preset(body: dict = Body(...)):
+    """Save knob values to SYNTH_PRESET_DIR/<name>.json (generate.py --params-json)."""
+    try:
+        return synth_preview.save_preset(body)
+    except FileExistsError as exc:
+        raise HTTPException(
+            status_code=409, detail=f"Preset {exc} exists; set overwrite to replace it"
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/synth/preview", status_code=202)
+def synth_start_preview(body: dict = Body(...)):
+    """Start generating one sample; poll ``GET /api/synth/preview/{job_id}``."""
+    try:
+        return synth_preview.start_preview(body)
+    except synth_preview.Busy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/synth/preview/{job_id}")
+def synth_preview_status(job_id: str):
+    """``running`` (with elapsed_s), ``done`` (with the summary) or ``error``."""
+    try:
+        return synth_preview.job_status(job_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"No preview job {job_id}") from exc
+
+
+@app.get("/api/samples/{name}/synth_params")
+def sample_synth_params(name: str, dataset: str = Query(...)):
+    """Seed, index and generator parameters stored with a simple_v1/v2 sample."""
+    entry = _require_sample(name, dataset)
+    try:
+        return synth_preview.sample_params(name, entry.dataset, sample_zarr_path(entry))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'")) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

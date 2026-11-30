@@ -1,13 +1,36 @@
-"""Parse sample_list_per_split.txt into structured sample entries."""
+"""Discover sample zarrs by scanning the FISBe data root (``fisbe/``).
+
+Every folder ``fisbe/<dataset>/`` holding ``{train,val,test}/<name>.zarr`` directories is a
+dataset; ``completely`` resolves to ``FISBE_ROOT``. Folders in other layouts (``nnUNet_*``,
+``nnssl_*``, ``biapy-*``, ``mips``, ``sqf``) contain no ``<split>/*.zarr`` and are skipped, and
+so are half-built ``*.zarr.partial`` outputs. A split that is a symlink into an unmounted
+SquashFS (e.g. ``simple_v2/train``) is skipped too.
+
+The scan runs on first use and again on ``refresh_samples()`` (the sidebar Refresh button,
+``POST /api/samples/refresh``); there is no periodic rescan.
+
+Metrics of old runs can outlive their volumes (e.g. BiaPy on 1k_v1). To keep grouping those by
+split × dataset, ``get_split_records()`` adds entries from the legacy sample list file
+(``SAMPLE_LIST_PATH``) for every (dataset, split) with no volumes on disk. Those entries never
+reach the sidebar (``get_samples()``).
+"""
 
 from __future__ import annotations
 
+import logging
+import os
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import FISBE_ROOT, SAMPLE_LIST_PATH
+from config import FISBE_ROOT, SAMPLE_LIST_PATH, SYNTH_PREVIEW_DATASET
 
-# Folder names under fisbe/ (and nested PPP prediction dirs).
+_logger = logging.getLogger("uvicorn.error")
+
+# Display order for datasets the viewer has known about. Datasets found on disk that are not
+# listed here follow, alphabetically. PatchPerPix outputs nest HDFs/zarrs under these names, so
+# they also stay valid prediction subdir names after their volumes leave fisbe/.
 KNOWN_DATASETS = (
     "completely",
     "partly",
@@ -21,8 +44,10 @@ KNOWN_DATASETS = (
     "simple_v2",
 )
 
-# sample_list section headers → dataset folder name.
-_SECTION_HEADERS = (
+SPLITS = ("train", "val", "test")
+
+# Legacy sample list section headers → dataset folder name.
+_LEGACY_SECTION_HEADERS = (
     ("(1) samples for FlyLight completely:", "completely"),
     ("(2) samples for FlyLight partly:", "partly"),
     ("(3) samples for synth_vh:", "synth_vh"),
@@ -44,65 +69,197 @@ class SampleEntry:
     path_exists: bool
 
 
+@dataclass(frozen=True)
+class _Scan:
+    # Samples on disk (sidebar).
+    entries: tuple[SampleEntry, ...]
+    # Datasets with at least one sample on disk, in display order.
+    datasets: tuple[str, ...]
+    # ``entries`` + legacy-list entries for (dataset, split) pairs absent from disk.
+    split_records: tuple[SampleEntry, ...]
+    # Datasets of ``split_records``, in display order.
+    record_datasets: tuple[str, ...]
+    # KNOWN_DATASETS plus every dataset found on disk (PPP nested-dir names).
+    dir_names: frozenset[str]
+
+
+_scan: _Scan | None = None
+_scan_lock = threading.Lock()
+
+
+def _dataset_root(dataset: str) -> Path:
+    return FISBE_ROOT if dataset == "completely" else FISBE_ROOT.parent / dataset
+
+
 def _resolve_zarr_path(split: str, name: str, dataset: str) -> Path:
-    if dataset == "completely":
-        root = FISBE_ROOT
-    else:
-        root = FISBE_ROOT.parent / dataset
-    return root / split / f"{name}.zarr"
+    if dataset == SYNTH_PREVIEW_DATASET:
+        from services.synth_preview import preview_zarr_path
+
+        path = preview_zarr_path(name)
+        if path is not None:
+            return path
+    return _dataset_root(dataset) / split / f"{name}.zarr"
 
 
-def parse_sample_list(list_path: Path | None = None) -> list[SampleEntry]:
-    """Parse train/val/test sections from the FISBe sample list file."""
-    list_path = list_path or SAMPLE_LIST_PATH
+def _dataset_sort_key(dataset: str) -> tuple[int, int, str]:
+    if dataset in KNOWN_DATASETS:
+        return (0, KNOWN_DATASETS.index(dataset), dataset)
+    return (1, 0, dataset)
+
+
+def _candidate_datasets() -> list[str]:
+    """``completely`` plus every other folder next to ``FISBE_ROOT``."""
+    names = ["completely"]
+    try:
+        with os.scandir(FISBE_ROOT.parent) as it:
+            for entry in it:
+                if entry.name.startswith(".") or entry.name == "completely":
+                    continue
+                if not entry.is_dir():
+                    continue
+                if Path(entry.path).resolve() == FISBE_ROOT:
+                    continue
+                names.append(entry.name)
+    except OSError:
+        _logger.warning("cannot list data root %s", FISBE_ROOT.parent, exc_info=True)
+    return names
+
+
+def _scan_split(split_dir: Path) -> list[str]:
+    """Sorted sample names of the ``*.zarr`` dirs in ``split_dir`` (empty when unreadable)."""
+    try:
+        with os.scandir(split_dir) as it:
+            return sorted(
+                e.name[: -len(".zarr")]
+                for e in it
+                if e.name.endswith(".zarr") and e.is_dir()
+            )
+    except OSError:
+        return []
+
+
+def _parse_legacy_list(list_path: Path) -> list[SampleEntry]:
+    """Entries of the legacy ``sample_list_per_split.txt`` (``path_exists=False``)."""
     entries: list[SampleEntry] = []
     current_split: str | None = None
     current_dataset = "completely"
-
-    with open(list_path, encoding="utf-8") as f:
+    try:
+        f = open(list_path, encoding="utf-8")
+    except OSError:
+        return entries
+    with f:
         for line in f:
             line = line.strip()
             if not line:
                 continue
-
-            matched_header = False
-            for header, dataset in _SECTION_HEADERS:
-                if header in line:
-                    current_dataset = dataset
-                    current_split = None
-                    matched_header = True
-                    break
-            if matched_header:
+            header = next(
+                (ds for text, ds in _LEGACY_SECTION_HEADERS if text in line), None
+            )
+            if header is not None:
+                current_dataset = header
+                current_split = None
                 continue
-
             if line in ("train:", "val:", "test:"):
                 current_split = line[:-1]
                 continue
-
-            if current_split is None:
-                continue
-
-            zarr_path = _resolve_zarr_path(current_split, line, current_dataset)
-            entries.append(
-                SampleEntry(
-                    split=current_split,
-                    name=line,
-                    dataset=current_dataset,
-                    path_exists=zarr_path.is_dir(),
-                )
-            )
-
+            if current_split is not None:
+                entries.append(SampleEntry(current_split, line, current_dataset, False))
     return entries
+
+
+def _scan_data_root() -> _Scan:
+    t0 = time.perf_counter()
+    entries: list[SampleEntry] = []
+    found: list[str] = []
+    for dataset in sorted(_candidate_datasets(), key=_dataset_sort_key):
+        root = _dataset_root(dataset)
+        n_before = len(entries)
+        for split in SPLITS:
+            for name in _scan_split(root / split):
+                entries.append(SampleEntry(split, name, dataset, True))
+        if len(entries) > n_before:
+            found.append(dataset)
+    on_disk = {(e.dataset, e.split) for e in entries}
+    legacy = [
+        e
+        for e in _parse_legacy_list(SAMPLE_LIST_PATH)
+        if (e.dataset, e.split) not in on_disk
+    ]
+    records = entries + legacy
+    scan = _Scan(
+        entries=tuple(entries),
+        datasets=tuple(found),
+        split_records=tuple(records),
+        record_datasets=tuple(
+            sorted({e.dataset for e in records}, key=_dataset_sort_key)
+        ),
+        dir_names=frozenset(KNOWN_DATASETS) | frozenset(found),
+    )
+    counts = {d: sum(1 for e in entries if e.dataset == d) for d in found}
+    _logger.info(
+        "sample scan of %s: %d samples in %.2f s %s",
+        FISBE_ROOT.parent,
+        len(entries),
+        time.perf_counter() - t0,
+        counts,
+    )
+    return scan
+
+
+def _current_scan() -> _Scan:
+    global _scan
+    scan = _scan
+    if scan is None:
+        with _scan_lock:
+            if _scan is None:
+                _scan = _scan_data_root()
+            scan = _scan
+    return scan
+
+
+def refresh_samples() -> tuple[SampleEntry, ...]:
+    """Rescan the data root and replace the cached sample list."""
+    global _scan
+    with _scan_lock:
+        _scan = _scan_data_root()
+        return _scan.entries
+
+
+def get_samples() -> tuple[SampleEntry, ...]:
+    """All discovered samples, ordered by dataset, split, then name."""
+    return _current_scan().entries
+
+
+def dataset_names() -> tuple[str, ...]:
+    """Datasets that have at least one sample on disk, in display order."""
+    return _current_scan().datasets
+
+
+def get_split_records() -> tuple[SampleEntry, ...]:
+    """Samples on disk plus legacy-list entries whose volumes are gone (metrics grouping)."""
+    return _current_scan().split_records
+
+
+def record_dataset_names() -> tuple[str, ...]:
+    """Datasets of ``get_split_records()``, in display order."""
+    return _current_scan().record_datasets
+
+
+def dataset_dir_names() -> frozenset[str]:
+    """Names that mark a ``{dataset}/`` subdir in prediction outputs."""
+    return _current_scan().dir_names
 
 
 def find_sample(
     name: str,
-    entries: list[SampleEntry] | None = None,
+    entries: tuple[SampleEntry, ...] | list[SampleEntry] | None = None,
     *,
     dataset: str | None = None,
 ) -> SampleEntry | None:
     """Return the matching sample entry by ``(dataset, name)`` when dataset is set."""
-    entries = entries if entries is not None else parse_sample_list()
+    if dataset == SYNTH_PREVIEW_DATASET:
+        return _synth_preview_entry(name)
+    entries = entries if entries is not None else get_samples()
     if dataset is not None:
         for entry in entries:
             if entry.name == name and entry.dataset == dataset:
@@ -112,6 +269,17 @@ def find_sample(
         if entry.name == name:
             return entry
     return None
+
+
+def _synth_preview_entry(name: str) -> SampleEntry | None:
+    """Synthetic-tab previews (services/synth_preview.py): resolvable by name, never listed."""
+    from services.synth_preview import preview_zarr_path
+
+    path = preview_zarr_path(name)
+    if path is None or not path.is_dir():
+        return None
+    return SampleEntry(split="preview", name=name, dataset=SYNTH_PREVIEW_DATASET,
+                       path_exists=True)
 
 
 def sample_zarr_path(entry: SampleEntry) -> Path:

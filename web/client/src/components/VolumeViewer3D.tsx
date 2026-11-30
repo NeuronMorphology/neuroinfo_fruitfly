@@ -28,6 +28,7 @@ import {
   VolumeLayerController,
   VolumeMode,
 } from "../utils/vtkVolumeScene";
+import { sampleAcquisitionLine } from "../utils/sampleInfo";
 import "./VolumeViewer3D.css";
 
 const ROTATE_STEP = 5;
@@ -593,6 +594,11 @@ export function VolumeViewer3D({
             ? ` · GT (C,Z,Y,X): ${meta.gt_instances.shape.join(" × ")}`
             : ""}
           {" · "}Raw shape (C,Z,Y,X): {meta.raw.shape.join(" × ")}
+        </p>
+      )}
+      {volumeInfo && (
+        <p className="volume-viewer-3d__footer">
+          {sampleAcquisitionLine(meta)}
         </p>
       )}
     </div>
