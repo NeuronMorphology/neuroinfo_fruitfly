@@ -14,7 +14,11 @@
 #   metrics/nnunet/${EXP}/test/nnunet_out_${CKPT}/<case>.{tif,json,npz,pkl}
 # Submit from repo root:
 #   CKPT=final sbatch --export=ALL sbatch/nnunet/nnunet_predict_sbatch.sh      (or CKPT=best)
-# Env: CKPT (final|best), EXP (fisbe501_resencL_f0), INPUT_DIR (default imagesTs), TTA=0 to disable mirroring.
+# Env: CKPT (final|best), EXP (fisbe501_resencL_f0), INPUT_DIR (default imagesTs), OUT_DIR, TTA=0 to disable
+#      mirroring, NPP/NPS (preprocess/export workers, default 4; lower them for huge volumes, e.g. 63x native),
+#      CONTINUE=1 (--continue_prediction: skip cases already predicted, for a resubmit).
+# GT-less sets (e.g. Himanshu): INPUT_DIR from nnunet_convert_infer_sbatch.sh,
+#      OUT_DIR=metrics/nnunet/${EXP}/<DS>/nnunet_out_${CKPT}.
 
 set -euo pipefail
 REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
@@ -36,10 +40,15 @@ mkdir -p "${OUT_DIR}"
 start_gpu_logger "predict_${CKPT}"
 TTA_FLAG=""
 [[ "${TTA:-1}" == 0 ]] && TTA_FLAG="--disable_tta"
+CONT_FLAG=""
+[[ "${CONTINUE:-0}" == 1 ]] && CONT_FLAG="--continue_prediction"
+NPP="${NPP:-4}"
+NPS="${NPS:-4}"
 
 echo "=== predict ${n_img} cases ckpt=${CKPT} -> ${OUT_DIR} $(date) ==="
 nnunet_exec "nnUNetv2_predict -i '${INPUT_DIR}' -o '${OUT_DIR}' -d ${DATASET_ID} -c ${CONFIG} -p ${PLANS} \
-  -tr ${TRAINER} -f ${FOLD} -chk checkpoint_${CKPT}.pth --save_probabilities ${TTA_FLAG} -npp 4 -nps 4"
+  -tr ${TRAINER} -f ${FOLD} -chk checkpoint_${CKPT}.pth --save_probabilities ${TTA_FLAG} ${CONT_FLAG} \
+  -npp ${NPP} -nps ${NPS}"
 ls -la "${OUT_DIR}"
 n_npz=$(ls "${OUT_DIR}"/*.npz | wc -l)
 [[ "${n_npz}" -eq "${n_img}" ]] || { echo "Error: ${n_npz} npz for ${n_img} cases" >&2; exit 1; }

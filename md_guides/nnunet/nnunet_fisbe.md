@@ -123,10 +123,44 @@ Set `nnUNet_raw`, `nnUNet_preprocessed`, `nnUNet_results` and `nnUNet_extTrainer
 |---|---|
 | S1 env install + GPU check | DONE 2026-11-20 (23853809, 23853810): torch 2.8.0+cu128 on L40S; ResEnc-L-like 128³ bs2 step 0.14 s compiled, 6 GB |
 | S2–S3 convert + plan/prep | DONE (23854296, 10 min): 23 train+val, 7 test; plan patch 128×224×256, bs 2, 0.44 iso, z-score ×3; preprocessed 11 GB; overlap counts match GT scan |
-| Oracle decode check (val, GT-derived probs) | submitted: 23869029 → 23869030 (cc), 23869031 (contact) → `metrics/nnunet/oracle/val_tune/` |
-| S4 benchmark | submitted 23869024 |
-| S5 train fold 0 | chained 23869025 (afterok bench) → 23869027 → 23869028 |
-| S6–S7 | pending |
+| Oracle decode check (val, GT-derived probs, rm1500) | DONE: cc S 0.689 mean / 0.671 pooled; contact S 0.865 / 0.812 (decode ceilings) → `metrics/nnunet/oracle/val_tune/` |
+| S4 benchmark | DONE 23869024: fastest epoch 142.6 s on L40S (1000 ep ≈ 40 h) |
+| S5 train fold 0 | 23869025 cancelled at epoch 39 (resumes from epoch-29 checkpoint) → 12 h chain 23876715 → 16 → 17 → 18 (afterany, --c) |
+| S6–S7 | DONE 2026-11-22: val best `final_cc_t03` S 0.4405; test rm1500 S 0.592 mean / 0.502 pooled |
+| S8 Himanshu inference (no GT) | submitted 2026-11-24, see below |
+
+## Himanshu inference (no GT, baseline `checkpoint_final`)
+
+Decode = frozen val setting `final_cc_t03` (cc, t_fg 0.3), no size filter, no scoring. nnU-Net reads each
+volume's spacing sidecar, predicts on its 0.44 µm grid and writes probabilities back on the input grid,
+so the 20x and 63x sets are fed at their native grids.
+
+| Set | Input grid | Convert | Predict | Decode |
+|---|---|---|---|---|
+| `himanshu_r044` | 0.44 iso (`SPACING="0.44 0.44 0.44"`) | 24405203 | 24405204 (6 h) | 24405205 |
+| `himanshu_20x` | native 0.52×0.52×1.0 (`SPACING_ATTR=voxel_size_um`) | 24405206 | 24405207 (10 h) | 24405208 |
+| `himanshu` (63x) | native 0.19×0.19×0.38, up to 1.84 Gvox/vol | 24405209 | 24405262 (12 h, NPP=1 NPS=2) | 24405263 (WORKERS=2) |
+
+Outputs: input tifs `fisbe/nnUNet_raw/infer_<DS>/imagesTs`; probabilities
+`metrics/nnunet/fisbe501_resencL_f0/<DS>/nnunet_out_final`; instances `.../<DS>/final_cc_t03/pred/<case>.zarr`
+(`volumes/pred_instance`). The 63x probabilities are large (~85 GB est.).
+
+```bash
+DS=himanshu_20x SPACING_ATTR=voxel_size_um sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
+CKPT=final CONTINUE=1 INPUT_DIR=$PWD/fisbe/nnUNet_raw/infer_$DS/imagesTs \
+  OUT_DIR=$PWD/metrics/nnunet/fisbe501_resencL_f0/$DS/nnunet_out_final \
+  sbatch --export=ALL --time=10:00:00 sbatch/nnunet/nnunet_predict_sbatch.sh
+SPLIT=$DS GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
+  sbatch --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
+```
+
+- Web viewer: `web/server/services/nnunet_loader.py` merges `<exp>/<dataset>/<setting>` leaves into the
+  `nnunet:<exp>/<setting>` set (stems `<dataset>/<case>`, so `himanshu` never matches `himanshu_r044`).
+  The server has no `--reload`, so loader changes need a web job restart.
+- `l40s_public` rejects a 1-GPU job with `--mem=300g` ("GPU job setup is not valid"); 250g works.
+  For 63x keep NPP=1 NPS=2 so preprocess + export fit in 250 GB.
+- 63x predict is CPU-bound (resampling + compressing native-grid probabilities), so GPU utilization is low.
+  If it is cancelled, resubmit the same command: `CONTINUE=1` skips finished cases.
 
 ## Next upgrades (after the first result)
 

@@ -23,6 +23,11 @@
 #      SPLIT=test NAME=final_contact CKPT=final MODE=contact T_FG=0.5 T_C=0.5 MIN_CORE=20 \
 #        RM_LIST="1500 500 800" sbatch --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
 #    NPZ = metrics/nnunet/$EXP/test/nnunet_out_<ckpt>/*.npz -> metrics/nnunet/$EXP/test/<name>/...
+#
+# 3) GT-less set (decode only, no scoring): SPLIT=<DS> GT_DIR=none, e.g.
+#      SPLIT=himanshu_20x GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
+#        sbatch --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
+#    NPZ = metrics/nnunet/$EXP/<DS>/nnunet_out_<ckpt>/*.npz -> metrics/nnunet/$EXP/<DS>/<name>/pred
 
 set -euo pipefail
 REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
@@ -47,15 +52,20 @@ if [[ "${SPLIT}" == val ]]; then
   GT_DIR="${GT_DIR:-fisbe/completely/val}"
   BASE="metrics/nnunet/${EXP}/val_tune/${NAME}"
 else
-  NPZ_DIR="${NPZ_DIR:-metrics/nnunet/${EXP}/test/nnunet_out_${CKPT}}"
-  GT_DIR="${GT_DIR:-fisbe/completely/test}"
-  BASE="metrics/nnunet/${EXP}/test/${NAME}"
+  NPZ_DIR="${NPZ_DIR:-metrics/nnunet/${EXP}/${SPLIT}/nnunet_out_${CKPT}}"
+  GT_DIR="${GT_DIR:-fisbe/completely/${SPLIT}}"
+  BASE="metrics/nnunet/${EXP}/${SPLIT}/${NAME}"
+fi
+GT_ARG="--gt-dir '${GT_DIR}'"
+if [[ "${GT_DIR}" == none ]]; then  # no GT: decode only (no shape check, no scoring)
+  GT_ARG=""
+  RM_LIST=""
 fi
 echo "decode-eval name=${NAME} split=${SPLIT} ckpt=${CKPT} mode=${MODE} t_fg=${T_FG} t_c=${T_C} min_core=${MIN_CORE} rm=[${RM_LIST}] npz=${NPZ_DIR}"
 ls "${NPZ_DIR}"/*.npz >/dev/null
 
 eval_exec "python -u nnunet_work_folder/decode_instances.py --npz-dir '${NPZ_DIR}' --out '${BASE}/pred' \
-  --mode ${MODE} --t-fg ${T_FG} --t-c ${T_C} --min-core ${MIN_CORE} --gt-dir '${GT_DIR}' --workers ${WORKERS} --overwrite"
+  --mode ${MODE} --t-fg ${T_FG} --t-c ${T_C} --min-core ${MIN_CORE} ${GT_ARG} --workers ${WORKERS} --overwrite"
 
 for RM in ${RM_LIST}; do
   echo "=== score rm${RM} $(date) ==="
