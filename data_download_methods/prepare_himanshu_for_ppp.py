@@ -11,6 +11,12 @@ Optional resampling to the FISBe grid is a separate step (resample_himanshu_zarr
 ``--raw-dtype float16`` (default) is lossless for the clip levels: every k/1500 stays
 distinct and round(x * clipmax) recovers k. PPP predict casts raw to float32.
 
+``--raw-u8-shift K`` stores ``volumes/raw`` as uint8 ``min(raw >> K, 255)`` (K=4: 12-bit ->
+8-bit) with root attr ``raw_u8_shift``; ``raw_normalized`` still comes from the full uint16
+data. ``--chunk`` sets the spatial chunk shape: one edge or Z,Y,X (default 64). ``--workers N`` converts N stacks
+at once (about 4-5 GB RAM each for a 20x stack). Each zarr is written to ``<stem>.zarr.partial``
+and renamed when complete, so an interrupted run can be resumed (existing zarrs are skipped).
+
 Needs h5py, zarr and PyAV (``av``; sbatch/ppp/env/ppp_env_install_av_sbatch.sh puts it
 in the ppp overlay). Usually run via sbatch/ppp/prep/himanshu/himanshu_sbatch.sh;
 by hand (repo root, ppp container)::
@@ -25,6 +31,7 @@ import csv
 import io
 import shutil
 import sys
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import h5py
@@ -107,39 +114,74 @@ def force_three_channels(raw: np.ndarray) -> np.ndarray:
     return out
 
 
+def partial_path(out_path: Path) -> Path:
+    """Where write_zarr builds ``out_path`` before renaming it into place."""
+    return out_path.with_name(out_path.name + ".partial")
+
+
 def write_zarr(out_path: Path, raw: np.ndarray, clipmax: int, overwrite: bool, *,
-               voxel_size_um, attrs: dict | None = None, raw_dtype: str = "float16") -> str:
+               voxel_size_um, attrs: dict | None = None, raw_dtype: str = "float16",
+               chunks: tuple = SPATIAL_CHUNKS, raw_u8_shift: int | None = None) -> str:
     """Write volumes/raw + volumes/raw_normalized and root attrs. Returns a status string.
 
-    Root attrs: ``voxel_size_um`` [vx, vy, vz] microns plus non-empty ``attrs``.
+    ``volumes/raw`` is uint16, or uint8 ``min(raw >> raw_u8_shift, 255)`` when
+    ``raw_u8_shift`` is set; ``raw_normalized`` is always computed from the uint16 input.
+    Root attrs: ``voxel_size_um`` [vx, vy, vz] microns, ``raw_u8_shift`` if set, plus
+    non-empty ``attrs``. The zarr is built at ``<out>.partial`` and renamed when complete.
     Also used by resample_himanshu_zarr.py.
     """
-    if out_path.exists():
-        if not overwrite:
-            return "skip_exists"
-        shutil.rmtree(out_path)
+    if out_path.exists() and not overwrite:
+        return "skip_exists"
     vox = [float(v) for v in np.ravel(voxel_size_um)]
     if len(vox) != 3:
         raise ValueError(f"voxel_size_um must have 3 values, got {vox}")
+    tmp = partial_path(out_path)
+    if tmp.exists():
+        shutil.rmtree(tmp)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    root = zarr.open(str(out_path), mode="w")
+    root = zarr.open(str(tmp), mode="w")
     root.attrs["voxel_size_um"] = vox
+    if raw_u8_shift is not None:
+        root.attrs["raw_u8_shift"] = int(raw_u8_shift)
     for k, v in (attrs or {}).items():
         if v not in ("", None):
             root.attrs[k] = v
     from numcodecs import Blosc
 
-    kw = {"chunks": (1,) + SPATIAL_CHUNKS,
+    kw = {"chunks": (1,) + tuple(chunks),
           "compressor": Blosc(cname="zstd", clevel=3, shuffle=Blosc.BITSHUFFLE)}
     volumes = root.create_group("volumes")
-    volumes.create_dataset("raw", data=raw, dtype="u2", **kw)
+    if raw_u8_shift is None:
+        volumes.create_dataset("raw", data=raw, dtype="u2", **kw)
+    else:
+        raw8 = np.minimum(raw >> int(raw_u8_shift), 255).astype(np.uint8)
+        volumes.create_dataset("raw", data=raw8, dtype="u1", **kw)
+        del raw8
     norm = (np.clip(raw, 0, clipmax).astype(np.float32) / float(clipmax)).astype(raw_dtype)
     volumes.create_dataset("raw_normalized", data=norm, dtype=raw_dtype, **kw)
+    del norm
+    if out_path.exists():
+        shutil.rmtree(out_path)
+    tmp.rename(out_path)
     return "ok"
 
 
+def describe_existing(out_path: Path) -> dict:
+    """Manifest fields of an already-written zarr (for skip_exists rows on a resumed run)."""
+    try:
+        root = zarr.open(str(out_path), mode="r")
+        vox = root.attrs.get("voxel_size_um")
+        return {"shape": str(tuple(root["volumes/raw"].shape)),
+                "alignment_space": root.attrs.get("alignment_space", ""),
+                "voxel_size_um": "x".join(f"{v:g}" for v in vox) if vox else "",
+                "voxel_size_source": root.attrs.get("voxel_size_source", "")}
+    except Exception as e:  # unreadable zarr: say so, keep going
+        return {"shape": f"unreadable: {e}"}
+
+
 def process_one(mrow: dict, downloads: Path, out_dir: Path, clipmax: int, overwrite: bool,
-                raw_dtype: str) -> dict:
+                raw_dtype: str, chunks: tuple = SPATIAL_CHUNKS,
+                raw_u8_shift: int | None = None) -> dict:
     keys = [k for k in (mrow.get("s3_keys") or "").split(";") if k]
     row = {"ss": mrow.get("ss", ""), "image_id": mrow.get("image_id", ""),
            "stack": mrow.get("stack", "")}
@@ -155,6 +197,7 @@ def process_one(mrow: dict, downloads: Path, out_dir: Path, clipmax: int, overwr
         return row
     if out_path.exists() and not overwrite:
         row["status"] = "skip_exists"
+        row.update(describe_existing(out_path))
         return row
     try:
         raw, kinds, vox, space = read_h5j(h5j)
@@ -169,6 +212,7 @@ def process_one(mrow: dict, downloads: Path, out_dir: Path, clipmax: int, overwr
         raw3 = force_three_channels(raw)
         row["status"] = write_zarr(
             out_path, raw3, clipmax, overwrite, voxel_size_um=vox, raw_dtype=raw_dtype,
+            chunks=chunks, raw_u8_shift=raw_u8_shift,
             attrs={"alignment_space": space, "publishing_name": mrow.get("ss", ""),
                    "image_id": mrow.get("image_id", ""), "release": mrow.get("release", ""),
                    "slide_code": mrow.get("slide_code", ""), "objective": mrow.get("objective", ""),
@@ -183,6 +227,22 @@ def process_one(mrow: dict, downloads: Path, out_dir: Path, clipmax: int, overwr
     return row
 
 
+def parse_chunks(text: str) -> tuple:
+    """``"128"`` -> (128, 128, 128); ``"128,256,256"`` -> (128, 256, 256) (Z, Y, X)."""
+    vals = [int(v) for v in str(text).split(",")]
+    if len(vals) == 1:
+        vals *= 3
+    if len(vals) != 3 or min(vals) < 1:
+        raise argparse.ArgumentTypeError(f"--chunk wants N or Z,Y,X, got {text!r}")
+    return tuple(vals)
+
+
+def _init_worker() -> None:
+    """One Blosc thread per worker process (the pool provides the parallelism)."""
+    from numcodecs import blosc
+    blosc.set_nthreads(1)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--manifest", type=Path, default=_REPO_ROOT / "downloads" / "mcfo_manifest_20x.tsv")
@@ -190,7 +250,14 @@ def main() -> None:
                     help="root the manifest's s3_keys are relative to (download_mcfo.py --out)")
     ap.add_argument("--out", type=Path, default=_REPO_ROOT / "fisbe" / "himanshu_20x" / "test")
     ap.add_argument("--clipmax", type=int, default=1500)
-    ap.add_argument("--raw-dtype", default="float16", choices=["float16", "float32"])
+    ap.add_argument("--raw-dtype", default="float16", choices=["float16", "float32"],
+                    help="dtype of volumes/raw_normalized")
+    ap.add_argument("--raw-u8-shift", type=int, default=None,
+                    help="store volumes/raw as uint8 min(raw >> K, 255) (4: 12-bit -> 8-bit); "
+                         "default keeps uint16")
+    ap.add_argument("--chunk", type=parse_chunks, default=SPATIAL_CHUNKS,
+                    help="spatial chunk shape: one edge (128) or Z,Y,X (128,256,256); default 64")
+    ap.add_argument("--workers", type=int, default=1, help="stacks converted in parallel")
     ap.add_argument("--overwrite", action="store_true", help="replace existing .zarr outputs")
     ap.add_argument("--clean", action="store_true",
                     help="first delete every *.zarr and manifest.csv in --out (also ones from other manifests)")
@@ -200,13 +267,14 @@ def main() -> None:
     rows_in = read_manifest(args.manifest)
     selected = [r for r in rows_in if r.get("status") == "selected"]
     print(f"Manifest: {args.manifest}  selected={len(selected)}  out={args.out}  "
-          f"raw_dtype={args.raw_dtype}", flush=True)
+          f"raw_dtype={args.raw_dtype}  raw_u8_shift={args.raw_u8_shift}  chunk={args.chunk}  "
+          f"workers={args.workers}", flush=True)
     for r in rows_in:
         if r.get("status") != "selected":
             print(f"  skipped by download: {r.get('ss')}: {r.get('status')} ({r.get('note', '')})")
 
     if args.clean and args.out.is_dir():
-        old = sorted(args.out.glob("*.zarr"))
+        old = sorted(args.out.glob("*.zarr")) + sorted(args.out.glob("*.zarr.partial"))
         print(f"--clean: deleting {len(old)} zarr(s) + manifest.csv in {args.out}", flush=True)
         for p in old:
             shutil.rmtree(p)
@@ -220,14 +288,33 @@ def main() -> None:
     if args.limit is not None:
         selected = selected[: args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
-    rows = []
-    for i, mrow in enumerate(selected, 1):
-        print(f"[{i}/{len(selected)}] {mrow.get('ss')} {mrow.get('image_id')} "
-              f"{mrow.get('objective')} {mrow.get('stack')}", flush=True)
-        rows.append(process_one(mrow, args.downloads, args.out, args.clipmax, args.overwrite,
-                                args.raw_dtype))
-        print(f"  -> {rows[-1]['status']}  {rows[-1].get('shape', '')}  "
-              f"{rows[-1].get('voxel_size_um', '')}", flush=True)
+    chunks = args.chunk
+    job = (args.downloads, args.out, args.clipmax, args.overwrite, args.raw_dtype, chunks,
+           args.raw_u8_shift)
+    n = len(selected)
+
+    def report(i: int, row: dict) -> None:
+        print(f"[{i}/{n}] {row.get('ss')} {row.get('image_id')} -> {row['status']}  "
+              f"{row.get('shape', '')}  {row.get('voxel_size_um', '')}", flush=True)
+
+    if args.workers <= 1:
+        rows = []
+        for i, mrow in enumerate(selected, 1):
+            rows.append(process_one(mrow, *job))
+            report(i, rows[-1])
+    else:
+        rows = [None] * n
+        with ProcessPoolExecutor(args.workers, initializer=_init_worker) as ex:
+            futs = {ex.submit(process_one, mrow, *job): k for k, mrow in enumerate(selected)}
+            for done, fut in enumerate(as_completed(futs), 1):
+                k = futs[fut]
+                try:
+                    rows[k] = fut.result()
+                except Exception as e:  # worker died (e.g. OOM): record, keep going
+                    m = selected[k]
+                    rows[k] = {"ss": m.get("ss", ""), "image_id": m.get("image_id", ""),
+                               "stack": m.get("stack", ""), "status": f"error:worker: {e}"}
+                report(done, rows[k])
 
     with (args.out / "manifest.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=MANIFEST_FIELDS, restval="")

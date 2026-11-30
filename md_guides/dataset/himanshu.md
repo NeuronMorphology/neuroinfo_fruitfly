@@ -1,6 +1,6 @@
 # Himanshu dataset (split-line MCFO, no GT)
 
-Last updated 2026-11-17.
+Last updated 2026-11-20.
 
 A test-only set for PatchPerPix inference: MCFO images of 20 Janelia split-GAL4 lines,
 taken from each line's **own** MCFO samples on the public FlyLight S3 bucket
@@ -15,6 +15,8 @@ records what the dataset is and how it was built.
 
 | Name | Path | Source images | Voxel size (x × y × z µm) | Lines | Used by |
 |---|---|---|---|---|---|
+| **`himanshu_20x_2k`** | `fisbe/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 1.23M files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), 128³ chunks | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
+| `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `fisbe/<name>/test` (1000 zarrs each; VNC 265 GB / 165k files, brain 352 GB / 150k files) | as `himanshu_20x_2k`, chunks (1,128,256,256) | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
 | **`himanshu_20x`** (current) | `fisbe/himanshu_20x/test` (20 zarrs, 7.0 GB) | 20x unaligned h5j, native grid | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
 | `himanshu` | `fisbe/himanshu/test` (46 GB) | 63x unaligned h5j, native grid | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
 | `himanshu_r044` | `fisbe/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (`resample_himanshu_zarr.py`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
@@ -22,8 +24,8 @@ records what the dataset is and how it was built.
 Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests are in
 `downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).
 All three names are in `KNOWN_DATASETS` (`PatchPerPix/experiments/run_ppp.py`) and have a data
-overlay `configs/data/datasets_test_<name>.toml`. The web viewer knows `himanshu` and
-`himanshu_r044` only.
+overlay `configs/data/datasets_test_<name>.toml`. The web viewer lists every set here
+on its own (disk scan; press **Refresh** in the sidebar after a build).
 
 The 15 lines outside the f_brain cell are the same flies (same slide code) in all three datasets.
 Rebuilding the 63x set now (`OBJECTIVE=63x NAME=himanshu`) would use the current list, so its
@@ -36,8 +38,8 @@ f_brain cell would change too.
 | Item | Value |
 |---|---|
 | Path | `fisbe/<name>/test/<stem>.zarr`, `<stem>` = h5j name minus `_stack.h5j` (e.g. `SS02195-20160603_20_E3-f-20x-brain-Split_GAL4-unaligned`) |
-| `volumes/raw` | uint16, CZYX, exactly 3 channels (the 3 MCFO signal channels; the reference channel is dropped), chunks (1, 64, 64, 64), Blosc zstd |
-| `volumes/raw_normalized` | float16, `clip(raw, 0, 1500) / 1500` (lossless for the 1500 levels) |
+| `volumes/raw` | uint16, CZYX, exactly 3 channels (the 3 MCFO signal channels; the reference channel is dropped), chunks (1, 64, 64, 64), Blosc zstd. **`himanshu_20x_2k`:** uint8 `min(raw >> 4, 255)` (root attr `raw_u8_shift = 4`), chunks (1, 128, 128, 128) |
+| `volumes/raw_normalized` | float16, `clip(raw, 0, 1500) / 1500` (lossless for the 1500 levels), always from the 12-bit data (also for the uint8-raw set) |
 | Root attrs | `voxel_size_um` [vx, vy, vz] (from the h5j `voxel_size` attr), `publishing_name`, `image_id`, `release`, `slide_code`, `objective`, `area`, `stack`, `source_s3_key`, `voxel_size_source`, `alignment_space` |
 
 There is no resampling: each volume keeps the shape of its unaligned stack
@@ -177,7 +179,123 @@ then about 45–60 s per volume to convert, one at a time.
 
 ---
 
-## 7. History
+## 7. 2k set (`himanshu_20x_2k`)
+
+A large no-GT set for inference at scale, decided 2026-11-20 (first asked as 1000, then 5000, then
+settled on 2000 because one fly per line is all the CSV allows).
+
+**Selection:** the first 2000 Adult lines of the eLife CSV (CSV order) that have a 3-colour (`sssr`)
+20x merged MCFO image whose unaligned stack is on S3. One image per line. The 63x same-fly rule of §3 is
+dropped and sex is not filtered. **Area is balanced** (`--balance-area`, user choice 2026-11-22): each line
+takes its first image (by release, slide_code, image id) from whichever of brain / VNC has fewer
+selected lines so far (ties: brain), or from the other area if it has no match there.
+Without balancing, the first image is nearly always the brain one: the first dry run (job 23895376,
+kept as `downloads/mcfo_manifest_20x_2k_brainfirst.tsv`) picked 1996 brain / 4 VNC. Only about 42% of
+qualifying lines have a 3-colour 20x VNC image, so the balanced set cannot reach 1000 / 1000.
+The balanced re-selection (job 24093693) gave **1268 brain / 732 VNC** (f brain 1139, m VNC 512,
+f VNC 221, m brain 128 before the swap below).
+The pool is 2019 qualifying lines (956 no MCFO, 85 no 3-colour 20x), so nearly the whole CSV is used.
+**No voxel size → replaced:** 4 picks (SS02943, SS22315, MB583B, SS04924) are merged images with a blank
+`voxel_size` in the metadata and the h5j, and the converter refuses them. For SS02943 the two source LSMs were
+imaged at different zooms (0.46 and 0.52 µm), so the merged grid is unknown. They were marked
+`no_voxel_size` in the manifest and the next 4 qualifying lines (SS03175, SS03640, SS03730, SS03805, all
+brain) were promoted from `over_limit`. The unedited manifest is `downloads/mcfo_manifest_20x_2k_orig.tsv`.
+The first 2000 lines include the 20 lines of §3, possibly a different fly (slide code not pinned).
+
+**Arrays:** `volumes/raw` is uint8 `min(raw >> 4, 255)`: the 12-bit range kept, 16-count steps,
+and most background (raw < 16) becomes 0. `raw_normalized` is float16 as in §2, which is what PPP reads.
+Chunks are (1, 128, 128, 128) to keep the file count down: 773 files for a volume with Z > 128 (2 Z-chunks × 8 × 8 × 3
+channels × 2 arrays + metadata), 389 for Z ≤ 128, vs about 5,000 at 64³.
+
+**Files:** `data_download_methods/himanshu_2k_candidates.tsv` (all 3060 Adult lines, `ss` only),
+`himanshu_2k_lines.tsv` (the 2000 picks pinned with sex/area/slide_code, for the record),
+`downloads/mcfo_manifest_20x_2k.tsv` (picks + `over_limit` rows = the rest of the qualifying pool).
+
+**Build:**
+```bash
+# 1. online dry run over all 3060 lines (7062 release folders, ~5 h): fetches metadata + manifest
+DRY_RUN=1 LINES=data_download_methods/himanshu_2k_candidates.tsv MAX_SELECTED=2000 PARALLEL=16 \
+  MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
+  sbatch --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+# 1b. re-select from the cached metadata (OFFLINE lists only candidate folders on S3; minutes, not hours)
+DRY_RUN=1 OFFLINE=1 BALANCE_AREA=1 LINES=data_download_methods/himanshu_2k_candidates.tsv MAX_SELECTED=2000 \
+  PARALLEL=32 MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
+  sbatch --cpus-per-task=16 --mem=32g --time=04:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+# 2. download the manifest's picks (no rescan) + convert. Resumable: a rerun skips finished zarrs;
+#    an interrupted one is left as *.zarr.partial and rebuilt.
+FROM_MANIFEST=1 MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
+  CHUNK=128 RAW_U8_SHIFT=4 WORKERS=12 \
+  sbatch --cpus-per-task=16 --mem=96g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+```
+
+**Built** 2026-11-22 (job 24103438, 8 h 06 min: ~5 h downloading at 4 streams, then converting): 2000 ok,
+**688 GB, 1,227,281 files** (344 MB per volume, above the estimate below), h5j 60.6 GB in `downloads/`.
+
+**Size estimate** (from the 20 `himanshu_20x` volumes, mean 3 × 131 × 1024²): float16 ≈ 250 MB +
+uint8 ≈ 28 MB ≈ 280 MB per volume → ≈ 560 GB for 2000 (450–650 GB), plus ≈ 71 GB of h5j in `downloads/`.
+Uncompressed it would be ≈ 2.5 TB. Data config: `configs/data/datasets_test_himanshu_20x_2k.toml`.
+
+---
+
+## 8. Non-CSV brain / VNC sets (`mcfo20x_vnc_1k`, `mcfo20x_brain_1k`)
+
+Requested 2026-11-22: 1000 brain ("head") and 1000 VNC samples from split lines **outside** the Himanshu
+list, with the same settings as the 2k set (FlyLight areas are only `Brain` and `VNC`; "head" = Brain).
+
+**Lines:** `data_download_methods/mcfo_noncsv_candidates.tsv`: the 9843 SS line folders on S3 (54
+releases, 10,810 folders, mostly Split-GAL4 Omnibus Broad) that are in **no** row of the eLife CSV
+(adult or larval). They are in a fixed random order (`random.Random(0).shuffle` of the sorted names), so
+picks spread across releases and years instead of favouring old low-numbered lines.
+
+**Selection:** same rules as §7 (20x, 3-colour `sssr`, merged MCFO, unaligned stack on S3, first image
+by release/slide_code/id, one image per line; picks with a blank `voxel_size` are dropped and replaced by the
+next `over_limit` line, as in §7). **Disjoint lines:** the VNC set is picked first (VNC
+images are scarcer), the brain set from the candidates minus the 1000 VNC lines.
+
+**Arrays:** as §7 (uint8 `raw >> 4` + float16 `raw_normalized`), but chunks **(1, 128, 256, 256)**
+(197 files for a volume with Z > 128, 101 for Z ≤ 128; tested 2026-11-22 on SS00090: 212 MB vs 207 MB at 128³)
+to save file quota; the 2k set keeps 128³.
+
+**Build:**
+```bash
+# 1. online dry run (fetches metadata for all 9843 lines) + VNC picks
+DRY_RUN=1 AREA=vnc LINES=data_download_methods/mcfo_noncsv_candidates.tsv MAX_SELECTED=1000 PARALLEL=32 \
+  MANIFEST=downloads/mcfo_manifest_20x_vnc_1k.tsv NAME=mcfo20x_vnc_1k \
+  sbatch --cpus-per-task=16 --mem=32g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+# 2. brain picks, offline, from the candidates minus the VNC lines (downloads/mcfo_noncsv_brain_candidates.tsv)
+DRY_RUN=1 OFFLINE=1 AREA=brain LINES=downloads/mcfo_noncsv_brain_candidates.tsv MAX_SELECTED=1000 PARALLEL=32 \
+  MANIFEST=downloads/mcfo_manifest_20x_brain_1k.tsv NAME=mcfo20x_brain_1k \
+  sbatch --cpus-per-task=16 --mem=32g --time=04:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+# 3. one build per set
+FROM_MANIFEST=1 MANIFEST=downloads/mcfo_manifest_20x_vnc_1k.tsv NAME=mcfo20x_vnc_1k \
+  CHUNK=128,256,256 RAW_U8_SHIFT=4 WORKERS=12 \
+  sbatch --cpus-per-task=16 --mem=96g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+```
+
+**Selection results (2026-11-23):**
+
+| | VNC (`mcfo20x_vnc_1k`) | Brain (`mcfo20x_brain_1k`) |
+|---|---|---|
+| Job | online scan 24095385 (8 h 54 min) | offline 24166967 (1 h 45 min) |
+| Lines scanned | 9843 | 8843 (candidates minus VNC picks) |
+| Qualifying (picked + `over_limit`) | 1559 | 4168 |
+| Blank `voxel_size` replaced | 3 (SS01159, SS24825, SS22377) | 21 |
+| Sex | 797 m / 203 f | 973 f / 27 m |
+| Release | 973 Omnibus Broad | 912 Omnibus Broad, 34 SEZ 2021, 21 Aso 2021 |
+| Z (slices) | 89–162, 335 with Z ≤ 128 | 96–164, 491 with Z ≤ 128 |
+| h5j | 21.0 GB | 32.5 GB |
+| Build job | 24166968 (2 h 20 min) | 24174193 (1 h 10 min) |
+| Built | 1000 ok, **265 GB, 164,841 files** | 1000 ok, **352 GB, 149,673 files** |
+
+The two sets share no line, and neither shares a line with the eLife CSV (checked). The unedited
+manifests are kept as `downloads/mcfo_manifest_20x_{vnc,brain}_1k_orig.tsv`.
+
+Built 2026-11-23; `ppp_datasets.py --count` gives 1000 for each. Scratch afterwards: 2.03 TB / 4.07M files (81% of the
+file quota). Data configs: `configs/data/datasets_test_mcfo20x_{vnc,brain}_1k.toml`.
+
+---
+
+## 9. History
 
 | Date | Change |
 |---|---|
@@ -185,3 +303,7 @@ then about 45–60 s per volume to convert, one at a time.
 | 2026-11-17 | 63x resampled to 0.44 µm (`himanshu_r044`). Inference with EXP 1.3 @ 23000 + rm1500 filter → `metrics/ppp/himanshu-e1.3-rm1500`. |
 | 2026-11-17 | Pipeline simplified: `himanshu_lines.tsv`, `download_mcfo.py`, `himanshu_sbatch.sh`. Default switched to 20x at the native grid (`himanshu_20x`). |
 | 2026-11-17 | f_brain cell swapped to 3-colour lines (§3). `--min-signal-channels 3` added. rm1500 dropped for Himanshu inference. |
+| 2026-11-20 | 2k set (§7): `download_mcfo.py --max-selected`, line-level metadata fetch only; `prepare_himanshu_for_ppp.py --raw-u8-shift --chunk --workers`, atomic `.partial` writes. |
+| 2026-11-22 | Non-CSV sets `mcfo20x_vnc_1k` / `mcfo20x_brain_1k` (§8): `mcfo_noncsv_candidates.tsv`, sbatch `AREA`, `--chunk Z,Y,X`. |
+| 2026-11-22 | 2k set area-balanced: `download_mcfo.py --balance-area --offline --from-manifest --limit`; brain-first manifest kept as `_brainfirst`. |
+| 2026-11-22/23 | 2k set built (688 GB). Picks without `voxel_size` replaced in all three manifests. VNC (265 GB) and brain (352 GB) sets built. |
