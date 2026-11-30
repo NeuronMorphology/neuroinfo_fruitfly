@@ -1,0 +1,100 @@
+2026-10-27 12:44:59,851 - INFO    : Loaded HDF metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_1.hdf [volumes/raw] shape=(30, 3, 140, 140, 140) dtype=float32
+2026-10-27 12:44:59,852 - ERROR   : Failed snapshot MIP for metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_1.hdf
+Traceback (most recent call last):
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 109, in run_snapshot_mip
+    _run_one_snapshot(snapshot, output_paths, png)
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 66, in _run_one_snapshot
+    raw = _try_load(path, "volumes/raw")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 29, in _try_load
+    return load_any_volume(path, dataset=dataset, reduce_wide_channels=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 196, in load_any_volume
+    return _load_hdf(
+           ^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 169, in _load_hdf
+    return _normalize_hdf_volume(arr, reduce_wide_channels=reduce_wide_channels)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 128, in _normalize_hdf_volume
+    raise ValueError(
+ValueError: Expected 3D or 4D HDF volume after batch squeeze, got shape (30, 3, 140, 140, 140)
+2026-10-27 12:45:02,489 - INFO    : Loaded HDF metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_2001.hdf [volumes/raw] shape=(30, 3, 140, 140, 140) dtype=float32
+2026-10-27 12:45:02,490 - ERROR   : Failed snapshot MIP for metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_2001.hdf
+Traceback (most recent call last):
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 109, in run_snapshot_mip
+    _run_one_snapshot(snapshot, output_paths, png)
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 66, in _run_one_snapshot
+    raw = _try_load(path, "volumes/raw")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 29, in _try_load
+    return load_any_volume(path, dataset=dataset, reduce_wide_channels=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 196, in load_any_volume
+    return _load_hdf(
+           ^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 169, in _load_hdf
+    return _normalize_hdf_volume(arr, reduce_wide_channels=reduce_wide_channels)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 128, in _normalize_hdf_volume
+    raise ValueError(
+ValueError: Expected 3D or 4D HDF volume after batch squeeze, got shape (30, 3, 140, 140, 140)
+2026-10-27 12:45:03,347 - INFO    : Loaded HDF metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_4001.hdf [volumes/raw] shape=(30, 3, 140, 140, 140) dtype=float32
+2026-10-27 12:45:03,348 - ERROR   : Failed snapshot MIP for metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_4001.hdf
+Traceback (most recent call last):
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 109, in run_snapshot_mip
+    _run_one_snapshot(snapshot, output_paths, png)
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 66, in _run_one_snapshot
+    raw = _try_load(path, "volumes/raw")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 29, in _try_load
+    return load_any_volume(path, dataset=dataset, reduce_wide_channels=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 196, in load_any_volume
+    return _load_hdf(
+           ^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 169, in _load_hdf
+    return _normalize_hdf_volume(arr, reduce_wide_channels=reduce_wide_channels)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 128, in _normalize_hdf_volume
+    raise ValueError(
+ValueError: Expected 3D or 4D HDF volume after batch squeeze, got shape (30, 3, 140, 140, 140)
+2026-10-27 12:45:07,574 - INFO    : Loaded HDF metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_6001.hdf [volumes/raw] shape=(30, 3, 140, 140, 140) dtype=float32
+2026-10-27 12:45:07,574 - ERROR   : Failed snapshot MIP for metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_6001.hdf
+Traceback (most recent call last):
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 109, in run_snapshot_mip
+    _run_one_snapshot(snapshot, output_paths, png)
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 66, in _run_one_snapshot
+    raw = _try_load(path, "volumes/raw")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 29, in _try_load
+    return load_any_volume(path, dataset=dataset, reduce_wide_channels=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 196, in load_any_volume
+    return _load_hdf(
+           ^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 169, in _load_hdf
+    return _normalize_hdf_volume(arr, reduce_wide_channels=reduce_wide_channels)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 128, in _normalize_hdf_volume
+    raise ValueError(
+ValueError: Expected 3D or 4D HDF volume after batch squeeze, got shape (30, 3, 140, 140, 140)
+2026-10-27 12:45:10,031 - INFO    : Loaded HDF metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_8001.hdf [volumes/raw] shape=(30, 3, 140, 140, 140) dtype=float32
+2026-10-27 12:45:10,031 - ERROR   : Failed snapshot MIP for metrics/ppp/our-decoder-c1k_v1/train/snapshots/snapshot_8001.hdf
+Traceback (most recent call last):
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 109, in run_snapshot_mip
+    _run_one_snapshot(snapshot, output_paths, png)
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 66, in _run_one_snapshot
+    raw = _try_load(path, "volumes/raw")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/commands/ppp.py", line 29, in _try_load
+    return load_any_volume(path, dataset=dataset, reduce_wide_channels=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 196, in load_any_volume
+    return _load_hdf(
+           ^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 169, in _load_hdf
+    return _normalize_hdf_volume(arr, reduce_wide_channels=reduce_wide_channels)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/wmz2007/neuroinfo_fruitfly/imaging_helpers_hpc/loading.py", line 128, in _normalize_hdf_volume
+    raise ValueError(
+ValueError: Expected 3D or 4D HDF volume after batch squeeze, got shape (30, 3, 140, 140, 140)
