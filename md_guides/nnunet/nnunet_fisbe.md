@@ -184,7 +184,7 @@ sbatch scripts to the nnssl overlay, `fisbe/nnUNet_preprocessed_ssl` (identical 
 
 | Step | Job / status |
 |---|---|
-| Option 1 predict / decode-eval / compare | pending |
+| Option 1 predict / decode-eval / compare | DONE 2026-11-30: 25248721 (L40S, 22 min) / 25248722 / 25248724. Probabilities: max abs diff ≤ 6.5e-3 (float16), mean ≤ 1.8e-8, fg flips at t 0.3 ≤ 5e-8 of voxels. Scores `final_cc_t03` **identical** to 2.8.1 at rm1500 (S 0.5924 mean / 0.5024 pooled, avF1 0.6285, FS 2, FM 7, nPred 26), rm500 and rm800 → master reproduces the baseline |
 | Option 2 train chain / val grid / test | pending (after Option 1 is reported) |
 
 ## Next upgrades (after the first result)
