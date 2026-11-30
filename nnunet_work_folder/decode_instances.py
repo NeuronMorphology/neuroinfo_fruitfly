@@ -84,8 +84,10 @@ def run_case(job):
         assert tuple(p.shape[1:]) == gs, f'{case}: prediction {p.shape[1:]} != GT {gs}'
     lab = decode(p, a.mode, a.t_fg, a.t_c, a.min_core)
     g = zarr.open_group(out_z, mode='w')
-    ds = g.require_group('volumes').create_dataset('pred_instance', data=lab, chunks=(64, 64, 64),
-                                                   overwrite=True)
+    # (128, 512, 512) chunks: ~16 files per FISBe volume instead of ~850 with 64^3 (file quota, 2026-11-29);
+    # every reader (score_fisbe / evalinstseg, web viewer) loads whole volumes anyway.
+    chunks = tuple(min(c, s) for c, s in zip((128, 512, 512), lab.shape))
+    ds = g.require_group('volumes').create_dataset('pred_instance', data=lab, chunks=chunks, overwrite=True)
     ds.attrs.update({'mode': a.mode, 't_fg': a.t_fg, 't_c': a.t_c, 'min_core': a.min_core,
                      'source_npz': os.path.abspath(f)})
     sizes = np.bincount(lab.ravel())[1:]
