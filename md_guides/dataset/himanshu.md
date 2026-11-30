@@ -23,7 +23,7 @@ records what the dataset is and how it was built.
 
 Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests are in
 `downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).
-All three names are in `KNOWN_DATASETS` (`PatchPerPix/experiments/run_ppp.py`) and have a data
+All three names are in `KNOWN_DATASETS` (`PatchPerPix-novabro/experiments/run_ppp.py`) and have a data
 overlay `configs/data/datasets_test_<name>.toml`. The web viewer lists every set here
 on its own (disk scan; press **Refresh** in the sidebar after a build).
 

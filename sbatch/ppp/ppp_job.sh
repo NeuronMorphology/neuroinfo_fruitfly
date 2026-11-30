@@ -310,7 +310,7 @@ fi
 # Bare names → paths under ${SETUP_DIR}/configs/<role>/ (relative to experiments/,
 # where run_ppp.py runs). Fails the job here if any overlay is missing/ambiguous.
 CFG_PATHS="$(python3 sbatch/ppp/ppp_config_path.py \
-  --relative-to PatchPerPix/experiments "${CFG_NAMES[@]}")" \
+  --relative-to PatchPerPix-novabro/experiments "${CFG_NAMES[@]}")" \
   || { echo "Error: could not resolve configs: ${CFG_NAMES[*]}" >&2; exit 1; }
 CONFIG_ARGS=()
 while IFS= read -r c; do
@@ -676,7 +676,7 @@ for a in "${DO_ARGS[@]}"; do
 done
 
 run_ppp_once() {
-  # Invoke PatchPerPix/experiments/run_ppp.py inside the container once.
+  # Invoke PatchPerPix-novabro/experiments/run_ppp.py inside the container once.
   # Uses prebuilt CONFIG_STR / TRAIN_STR / CKPT_STR / SAMPLE_STR / DO_STR.
   # Args: $1 = optional --test-data path (empty → omit the flag).
   #       $2 = optional --split override (empty → use prebuilt SPLIT_STR).
@@ -695,7 +695,7 @@ run_ppp_once() {
     cuda_env="CUDA_VISIBLE_DEVICES=0 "
   fi
   run_singularity \
-    "cd PatchPerPix/experiments/; \
+    "cd PatchPerPix-novabro/experiments/; \
      env ${cuda_env}PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
      python3 -u run_ppp.py --setup setup01 \
        ${CONFIG_STR} \

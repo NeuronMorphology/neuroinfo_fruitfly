@@ -8,7 +8,7 @@ Why PPP train jobs got low-util warnings / cancellations on public GPU
 partitions, what was measured, and the `ThreadedPrefetch` fix.
 
 Related: [`ppp_performance_plan.md`](ppp_performance_plan.md) §6 (GPU util),
-[`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md) (training stack).
+[`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md) (training stack).
 
 ---
 
@@ -80,7 +80,7 @@ Per-sample cost, single process, data staged to `$SLURM_TMPDIR`:
 
 ## 4. Fix: `ThreadedPrefetch`
 
-File: `PatchPerPix/experiments/flylight/setups/setup01/threaded_prefetch.py`,
+File: `PatchPerPix-novabro/experiments/flylight/setups/setup01/threaded_prefetch.py`,
 added to `train.py` right after `gp.Stack` in the training pipeline:
 
 ```python

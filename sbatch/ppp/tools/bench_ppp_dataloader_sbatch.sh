@@ -37,7 +37,7 @@ SIF=/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif
 SETUP=flylight/setups/setup01
 run() {
   singularity exec --overlay env/ppp.ext3:ro --bind "${SLURM_TMPDIR}:${SLURM_TMPDIR}" "${SIF}" \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; $1"
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; $1"
 }
 # B/C config stack; override e.g. B_CONFIGS="--config ${SETUP}/configs/base/original_default.toml --config ${SETUP}/configs/presets/our-noenc-cs.toml"
 B_CONFIGS="${B_CONFIGS:---config ${SETUP}/configs/base/default_l40s.toml --config ${SETUP}/configs/presets/basic-ppp-noenc-cp.toml}"

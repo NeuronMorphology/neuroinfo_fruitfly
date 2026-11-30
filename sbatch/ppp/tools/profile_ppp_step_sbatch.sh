@@ -33,7 +33,7 @@ trap 'kill ${SMI_PID} 2>/dev/null || true' EXIT
 for v in ${VARIANTS:-base no_cudnn_benchmark channels_last bs16 in112 no_amp}; do
   singularity exec --nv --overlay env/ppp.ext3:ro \
     /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; \
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; \
       python -u ../../sbatch/ppp/tools/profile_ppp_step.py ${CONFIGS} --variants ${v} ${EXTRA:-}" \
     || echo "variant ${v}: process failed (rc=$?)"
 done

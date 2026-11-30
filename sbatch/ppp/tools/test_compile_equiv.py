@@ -9,7 +9,7 @@ close, not bit-equal:
   * AMP fp16 (as train) -> reported only
 Also runs a few AMP steps to confirm the compiled graph does not recompile every step.
 
-Run inside the ppp container from PatchPerPix/experiments/ (GPU):
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (GPU):
   python -u ../../sbatch/ppp/tools/test_compile_equiv.py \
     --config flylight/setups/setup01/configs/base/original_default.toml \
     --config flylight/setups/setup01/configs/presets/our-noenc-c1k_v1.toml

@@ -14,7 +14,7 @@ layout are in [`ppp_overview.md`](../ppp/ppp_overview.md).
 
 ## 1. Where the files are
 
-Training is started from `PatchPerPix/experiments/` with
+Training is started from `PatchPerPix-novabro/experiments/` with
 `--root ../../metrics/ppp` (the default in
 [`sbatch/ppp/ppp_job.sh`](../../sbatch/ppp/ppp_job.sh)). For experiment
 `<exp_id>` the snapshot directory is:
@@ -86,7 +86,7 @@ flowchart TD
 ## 3. How training writes the HDF
 
 The nodes are at the end of the training pipeline in
-[`PatchPerPix/experiments/flylight/setups/setup01/train.py`](../../PatchPerPix/experiments/flylight/setups/setup01/train.py).
+[`PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py).
 
 `gp.ApplyFun` runs on the same cadence as the snapshot. It turns logits into
 the values stored on disk:

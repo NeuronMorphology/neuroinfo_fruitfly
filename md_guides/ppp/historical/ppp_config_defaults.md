@@ -6,7 +6,7 @@
 
 Documents every key in the active defaults file:
 
-[`PatchPerPix/experiments/flylight/setups/setup01/default_train_code_l40s.toml`](../../../PatchPerPix/experiments/flylight/setups/setup01/default_train_code_l40s.toml)
+[`PatchPerPix-novabro/experiments/flylight/setups/setup01/default_train_code_l40s.toml`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/default_train_code_l40s.toml)
 
 That file is the **ppp+dec** (`train_code=true`) L40s config cited in `CLAUDE.md` / `CODEBASE.md`. Sibling TOMLs share most keys:
 
@@ -16,7 +16,7 @@ That file is the **ppp+dec** (`train_code=true`) L40s config cited in `CLAUDE.md
 | `default_l40s.toml` | `train_code=false` (no autoencoder / code keys); longer train |
 | `default.toml` | Original Janelia/direct-affinity setup; no FISBe-specific keys |
 
-Architecture context: [`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md).
+Architecture context: [`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md).
 
 ---
 
@@ -165,7 +165,7 @@ stays on), pass `run_ppp --split val|test`, and use namespaced
 Prep once before training (all listed datasets' existing splits):
 
 ```bash
-python PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py \
+python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
   --fisbe-root fisbe --opening-radius 1 --datasets completely,partly,synth_vh
 # or: sbatch sbatch/ppp/prep/prepare_fisbe_for_ppp_sbatch.sh
 ```
@@ -180,7 +180,7 @@ Gen1 MCFO stacks prepared by
 `fisbe/himanshu/test/*.zarr` with `volumes/raw` + `volumes/raw_normalized`
 only (**no GT** — skip evaluate / `--agg`).
 
-Opt-in overlay [`datasets_test_himanshu.toml`](../../../PatchPerPix/experiments/flylight/setups/setup01/datasets_test_himanshu.toml):
+Opt-in overlay [`datasets_test_himanshu.toml`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/datasets_test_himanshu.toml):
 
 ```toml
 test_datasets = ["himanshu"]
@@ -529,6 +529,6 @@ Keys present in this TOML but **not read** by the current `run_ppp` + torch pred
 
 ## Related
 
-- Architecture / call graph: [`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md)
+- Architecture / call graph: [`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md)
 - Tuning / next steps: [`ppp_recommendations.md`](ppp_recommendations.md), [`ppp_performance_plan.md`](ppp_performance_plan.md)
 - Layer A/B runbooks: [`ppp_layer_a_prediction.md`](ppp_layer_a_prediction.md), [`ppp_layer_b_merge.md`](ppp_layer_b_merge.md)

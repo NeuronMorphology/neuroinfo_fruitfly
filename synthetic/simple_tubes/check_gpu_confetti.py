@@ -26,7 +26,7 @@ from .generate import REPO_ROOT
 
 
 def load_gpu_confetti():
-    path = (REPO_ROOT / "PatchPerPix" / "experiments" / "flylight" / "setups" / "setup01"
+    path = (REPO_ROOT / "PatchPerPix-novabro" / "experiments" / "flylight" / "setups" / "setup01"
             / "gpu_confetti.py")
     spec = importlib.util.spec_from_file_location("_gpu_confetti", path)
     mod = importlib.util.module_from_spec(spec)

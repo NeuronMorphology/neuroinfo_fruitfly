@@ -1,4 +1,8 @@
-[submodule "PatchPerPix"]
-	path = PatchPerPix
+[submodule "PatchPerPix-novabro"]
+	path = PatchPerPix-novabro
 	url = https://github.com/NovaBro/PatchPerPix-novabro.git
 	branch = fisbe
+[submodule "nnssl-novabro"]
+	path = nnssl-novabro
+	url = https://github.com/NovaBro/nnssl-novabro.git
+	branch = fisbe-mae

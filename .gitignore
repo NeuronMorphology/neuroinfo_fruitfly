@@ -30,7 +30,6 @@ Skeleton-Recall/
 vesselFM/
 nnUNet/
 /nnUNet_ssl/
-/nnssl/
 
 # Scratch GPU util dumps (tracked archive under gpu_log/archeive_* stays)
 gpu_usage_log_*.csv
@@ -48,7 +47,7 @@ biapy_work_folder/results
 biapy_work_folder/configs/trials/
 
 # PatchPerPix
-PatchPerPix/experiments/ppp_experiments/
+PatchPerPix-novabro/experiments/ppp_experiments/
 
 # Web viewer
 web/client/node_modules/

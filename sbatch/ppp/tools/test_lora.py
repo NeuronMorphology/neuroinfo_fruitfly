@@ -13,7 +13,7 @@
      checkpoint; a second prepare() sees LoRA form (resume path).
 Steps 1-2 run for targets [l_conv, r_conv] and [l_conv, r_conv, r_up].
 
-Run inside the ppp container from PatchPerPix/experiments/ (GPU):
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (GPU):
   python -u ../../sbatch/ppp/tools/test_lora.py \
     --config ../../metrics/ppp/expv2-e1.1-pre-n1000/config.toml \
     --checkpoint ../../metrics/ppp/expv2-e1.1-pre-n1000/train/train_net_checkpoint_20000

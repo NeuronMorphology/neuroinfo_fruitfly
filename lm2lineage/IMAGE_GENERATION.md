@@ -642,7 +642,7 @@ Synthetic stacks teach *instance separation under MCFO colour and clutter*.
 | Consistency checks on synth Zarr | `mcfo_sim/mcfo_sim/verify.py` |
 | Brain config / pool / manifest / render / validate / install | `mcfo_sim/mcfo_sim/brain/*.py` |
 | SLURM synth chain + install | `sbatch/mcfo/` (`mcfo_submit.sh`) |
-| PPP completely+synthetic overlay | `PatchPerPix/.../setup01/datasets_completely_synthetic.toml` |
+| PPP completely+synthetic overlay | `PatchPerPix-novabro/.../setup01/datasets_completely_synthetic.toml` |
 | `.h5j` I/O, proposals, build, splitset | `emlabel/emlabel/{nb,propose,build,splitset,qc}.py` |
 | Split-line hemilineage tables | `emlabel/split/label_lines.py` |
 

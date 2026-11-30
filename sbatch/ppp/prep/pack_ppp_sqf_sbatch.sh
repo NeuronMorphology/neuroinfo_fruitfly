@@ -205,7 +205,7 @@ singularity exec \
   "${SIF}" \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; \
     ${SRC_CHECK} \
-    python -u PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py \
+    python -u PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
       --fisbe-root ${WORK} --opening-radius 1 --datasets ${DATASETS} \
       --clipmax ${CLIPMAX} --overwrite ${PREP_EXTRA}"
 

@@ -58,7 +58,7 @@ workers" would not have fixed it.
 
 | File | Change |
 |------|--------|
-| `PatchPerPix/experiments/flylight/setups/setup01/train.py` | New `[training] raw_transport_fp16` (default false): `gp.Cast(raw, np.float16)` just before `gp.PreCache` |
+| `PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py` | New `[training] raw_transport_fp16` (default false): `gp.Cast(raw, np.float16)` just before `gp.PreCache` |
 | `.../setup01/torch_model.py` | `forward` starts with `raw = raw.float()` (no-op for float32) |
 | `.../setup01/our-noenc-cs-h200.toml` (new) | H200 overlay: `batch_size = 63`, `num_workers = 12`, `cache_size = 128`, `raw_transport_fp16 = true` |
 | `.../setup01/configs/presets/our-noenc-cs.toml` | H200 comment block rewritten with the measured numbers; active settings stay L40S |

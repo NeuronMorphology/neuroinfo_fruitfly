@@ -42,7 +42,7 @@ metric = "general.avg_f1_cov_score"
 add_general_metrics = ["avg_gt_skel_coverage", "avg_f1_cov_score", "false_merge", "false_split"]
 ```
 
-Call site: `PatchPerPix/experiments/run_ppp.py` → `evaluate_file(...)`.
+Call site: `PatchPerPix-novabro/experiments/run_ppp.py` → `evaluate_file(...)`.
 
 ---
 
@@ -247,7 +247,7 @@ For sparse GT (`partly=True`): unmatched preds count as FP **only** if their bes
 
 | Piece | File |
 |-------|------|
-| PPP wiring | `PatchPerPix/experiments/run_ppp.py` (`evaluate` → `evaluate_file`) |
+| PPP wiring | `PatchPerPix-novabro/experiments/run_ppp.py` (`evaluate` → `evaluate_file`) |
 | Volume eval loop | `evaluate-instance-segmentation/evalinstseg/evaluate.py` |
 | clDice matrices | `evaluate-instance-segmentation/evalinstseg/localize.py` |
 | Greedy / Hungarian assign | `evaluate-instance-segmentation/evalinstseg/match.py` → `assign_labels` |

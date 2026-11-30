@@ -8,7 +8,7 @@ cuDNN picks different kernels/reduction orders, so results are close, not bit-eq
   * AMP fp16 (as train) -> reported only (fp16 kernel-order noise ~1e-2)
 Also checks that the state_dict round-trips (checkpoints stay format-agnostic).
 
-Run inside the ppp container from PatchPerPix/experiments/ (GPU):
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (GPU):
   python -u ../../sbatch/ppp/tools/test_channels_last.py \
     --config flylight/setups/setup01/configs/base/original_default.toml \
     --config flylight/setups/setup01/configs/presets/our-noenc-c1k_v1.toml

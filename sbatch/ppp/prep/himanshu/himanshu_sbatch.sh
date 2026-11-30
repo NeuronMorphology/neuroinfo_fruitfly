@@ -25,7 +25,7 @@
 #      OFFLINE=1 (select from metadata cached under downloads/, check only the picks on S3)
 #      BALANCE_AREA=1 (lines with area 'any': alternate brain/vnc by running count)
 # Needs PyAV in the ppp overlay (sbatch/ppp/env/ppp_env_install_av_sbatch.sh, once).
-# New dataset names must be in KNOWN_DATASETS (PatchPerPix/experiments/run_ppp.py) for inference.
+# New dataset names must be in KNOWN_DATASETS (PatchPerPix-novabro/experiments/run_ppp.py) for inference.
 # Optional later step: resample_himanshu_sbatch.sh (e.g. to the FISBe 0.44 um grid).
 #
 #SBATCH --job-name=himanshu_prep

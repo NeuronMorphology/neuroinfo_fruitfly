@@ -15,7 +15,7 @@ until you validate a train/array run and archive them (migration step 5).
 
 Companion docs: [`ppp_performance_plan.md`](ppp_performance_plan.md),
 [`ppp_recommendations.md`](ppp_recommendations.md). Architecture:
-[`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md).
+[`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md).
 
 Submit from the **repo root** (`/scratch/wmz2007/neuroinfo_fruitfly`), not from
 inside `sbatch/`.
@@ -28,7 +28,7 @@ inside `sbatch/`.
 three experiment families, differing mainly by:
 
 - experiment id (`-id`)
-- overlay TOML under `PatchPerPix/experiments/flylight/setups/setup01/`
+- overlay TOML under `PatchPerPix-novabro/experiments/flylight/setups/setup01/`
 - `-d` task list (`train`, `predict`, `label`, `evaluate`, …)
 - SLURM resources (cpus, mem, time, partition)
 - checkpoint / sample / split knobs
@@ -230,7 +230,7 @@ submit surface shrinks.
 | Array concurrency | `%2` in chain | `--array 0-N%2` |
 
 Experiment **content** stays in TOML under
-`PatchPerPix/experiments/flylight/setups/setup01/`. The sbatch layer only picks
+`PatchPerPix-novabro/experiments/flylight/setups/setup01/`. The sbatch layer only picks
 preset + mode + resources.
 
 ---

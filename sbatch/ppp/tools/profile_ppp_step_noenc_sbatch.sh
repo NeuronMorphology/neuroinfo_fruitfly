@@ -1,7 +1,7 @@
 #!/bin/bash
 # Re-profile one PPP *noenc* training step on the GPU with synthetic inputs (no data staging).
 # Safe wrt running experiments: profile_ppp_step.py builds the model in a tempdir and never touches
-# PatchPerPix/experiments/ppp_experiments/; outputs go to a separate dir (metrics/ppp/profile_noenc/),
+# PatchPerPix-novabro/experiments/ppp_experiments/; outputs go to a separate dir (metrics/ppp/profile_noenc/),
 # not the decoder profile's metrics/ppp/profile/.
 # From repo root:  sbatch sbatch/ppp/tools/profile_ppp_step_noenc_sbatch.sh
 # Env: CONFIGS, VARIANTS, EXTRA, OUT_DIR
@@ -36,7 +36,7 @@ trap 'kill ${SMI_PID} 2>/dev/null || true' EXIT
 if [[ "${RUN_AFF_TEST:-1}" == "1" ]]; then
   singularity exec --nv --overlay env/ppp.ext3:ro \
     /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; \
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; \
       python -u ../../sbatch/ppp/tools/test_fast_affinities.py" \
     || echo "test_fast_affinities: FAILED (rc=$?)"
 fi
@@ -45,7 +45,7 @@ fi
 if [[ "${RUN_CL_TEST:-1}" == "1" ]]; then
   singularity exec --nv --overlay env/ppp.ext3:ro \
     /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; \
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; \
       python -u ../../sbatch/ppp/tools/test_channels_last.py ${CONFIGS}" \
     || echo "test_channels_last: FAILED (rc=$?)"
 fi
@@ -54,20 +54,20 @@ fi
 if [[ "${RUN_COMPILE_TEST:-0}" == "1" ]]; then
   singularity exec --nv --overlay env/ppp.ext3:ro \
     /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; \
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; \
       python -u ../../sbatch/ppp/tools/test_compile_equiv.py ${CONFIGS}" \
     2>&1 | tee "${OUT_DIR}/test_compile_equiv.log"
   echo "test_compile_equiv: rc=${PIPESTATUS[0]}"
 fi
 
-# One process per variant (a CUDA fault kills the context). Trace dir is relative to PatchPerPix/experiments.
+# One process per variant (a CUDA fault kills the context). Trace dir is relative to PatchPerPix-novabro/experiments.
 # Variants compose with "+": fast_aff, cl (channels_last), bf16, no_amp, bsN, inN (see profile_ppp_step.py).
 #   H200: VARIANTS="base fast_aff fast_aff+cl fast_aff+bs36 fast_aff+cl+bs36 fast_aff+bs63 fast_aff+cl+bs63" \
 #         sbatch --partition=h200_public sbatch/ppp/tools/profile_ppp_step_noenc_sbatch.sh
 for v in ${VARIANTS:-base fast_aff cl fast_aff+cl}; do
   singularity exec --nv --overlay env/ppp.ext3:ro \
     /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; \
+    /bin/bash -c "source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; \
       python -u ../../sbatch/ppp/tools/profile_ppp_step.py ${CONFIGS} --variants ${v} \
         --trace-dir ../../${OUT_DIR} ${EXTRA:-}" 2>&1 | tee "${OUT_DIR}/variant_${v}.log"
   rc=${PIPESTATUS[0]}

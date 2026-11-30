@@ -1,6 +1,6 @@
 #!/bin/bash
 # Offline train-time validation of saved checkpoints on other datasets' val splits
-# (PatchPerPix/experiments/flylight/setups/setup01/val_ckpts.py).
+# (PatchPerPix-novabro/experiments/flylight/setups/setup01/val_ckpts.py).
 #
 # Each argument is one run:  EXP_ID:DATASET[+DATASET...][:OUT_SUBDIR]
 #   EXP_ID      dir under metrics/ppp/
@@ -181,6 +181,6 @@ singularity exec --nv \
   "${DATA_OVERLAY_ARGS[@]}" \
   "${SIF}" \
   /bin/bash -c "set -e; source /ext3/env.sh; conda activate ppp; \
-    cd PatchPerPix/experiments/; export CUDA_VISIBLE_DEVICES=0; ${CMDS}"
+    cd PatchPerPix-novabro/experiments/; export CUDA_VISIBLE_DEVICES=0; ${CMDS}"
 
 echo "val_ckpts done"

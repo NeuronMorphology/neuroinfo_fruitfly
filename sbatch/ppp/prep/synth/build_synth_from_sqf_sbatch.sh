@@ -97,7 +97,7 @@ if [[ ! -d "${MOUNT}/samples" ]]; then
   exit 1
 fi
 args=(
-  python -u PatchPerPix/experiments/flylight/build_synth_vh.py
+  python -u PatchPerPix-novabro/experiments/flylight/build_synth_vh.py
   --src "${MOUNT}/samples"
   --out "${OUT}"
   --ratios "${R0}" "${R1}" "${R2}"

@@ -44,7 +44,7 @@ STATE_DIR = os.path.join(METRICS, "expv2_e1")
 STATE = os.path.join(STATE_DIR, "state.json")
 STATUS_MD = os.path.join(REPO, "md_guides", "experiments", "experiment_v2_exp1_status.md")
 LOGS = os.path.join(REPO, "sbatch", "ppp", "logs")
-CFG_DIR = os.path.join(REPO, "PatchPerPix", "experiments", "flylight", "setups", "setup01",
+CFG_DIR = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01",
                        "configs", "exp", "expv2")
 SIF = "/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
 

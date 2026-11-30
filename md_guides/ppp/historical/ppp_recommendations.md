@@ -240,20 +240,20 @@ weak/noisy affs → longer train / capacity. **Current branch:** fmaps24 locked 
 | Array stages | `array --stage all\|predict\|label\|legacy` |
 | Full val @ 70000 | `./sbatch/ppp/ppp_submit.sh array basic_long8h --stage all --split val --ckpt 70000` |
 | Full test @ 70000 | `./sbatch/ppp/ppp_submit.sh array basic_long8h --stage all --split test --ckpt 70000` |
-| fmaps24 overlay | `PatchPerPix/.../setup01/basic_fmaps24.toml` |
+| fmaps24 overlay | `PatchPerPix-novabro/.../setup01/basic_fmaps24.toml` |
 | One-sample run | `./sbatch/ppp/ppp_submit.sh run basic_fmaps24 --ckpt 80000` |
-| Longer overlay (closed) | `PatchPerPix/experiments/flylight/setups/setup01/basic_long8h.toml` |
+| Longer overlay (closed) | `PatchPerPix-novabro/experiments/flylight/setups/setup01/basic_long8h.toml` |
 | Soft re-eval | `./sbatch/ppp/ppp_submit.sh evaluate basic_long8h --split val --ckpt 30000` (+ `eval_rm0` default) |
 | VI sweep | `./sbatch/ppp/ppp_submit.sh vi-sweep basic_long8h --ckpt 30000` |
-| VI threshold overlays | `PatchPerPix/.../setup01/vi_th_0_{3..7}.toml` |
+| VI threshold overlays | `PatchPerPix-novabro/.../setup01/vi_th_0_{3..7}.toml` |
 | Default VI + eval | `vi_th_0_3.toml` + `eval_rm0.toml` on `run` / array label |
-| Eval rm0 overlay | `PatchPerPix/experiments/flylight/setups/setup01/eval_rm0.toml` |
+| Eval rm0 overlay | `PatchPerPix-novabro/experiments/flylight/setups/setup01/eval_rm0.toml` |
 | Instance diagnose | `sbatch/ppp/tools/diagnose_ppp_basic_instances.py` |
 | Historical clones | `sbatch/ppp/archive/` (do not use for new jobs) |
 | Smoke exp | `metrics/ppp/ppp_basic_8h/` |
 | Longer exp (closed) | `metrics/ppp/ppp_basic_long8h/` |
 | **fmaps24 exp** | `metrics/ppp/ppp_basic_fmaps24/` |
-| Architecture | `PatchPerPix/CODEBASE.md` |
+| Architecture | `PatchPerPix-novabro/CODEBASE.md` |
 
 ---
 

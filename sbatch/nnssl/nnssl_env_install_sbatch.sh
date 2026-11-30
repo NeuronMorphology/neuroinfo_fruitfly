@@ -19,7 +19,7 @@
 # apptainer 1.5.x: overlay writes need `:rw --fakeroot` WITHOUT --writable-tmpfs.
 #
 # Prereq (once, from the repo root):
-#   git clone -b fisbe-mae https://github.com/NovaBro/nnssl-novabro.git nnssl   # = MIC-DKFZ/nnssl 3d774e94 + FISBeMAETrainer
+#   git submodule update --init nnssl-novabro   # fork NovaBro/nnssl-novabro @ fisbe-mae = MIC-DKFZ/nnssl 3d774e94 + FISBeMAETrainer
 #   git clone https://github.com/MIC-DKFZ/nnUNet.git nnUNet_ssl && git -C nnUNet_ssl checkout ced6fd7
 # Submit from repo root:
 #   sbatch sbatch/nnssl/nnssl_env_install_sbatch.sh
@@ -33,11 +33,11 @@ cd "${REPO_ROOT}"
 SIF="/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
 OVERLAY="${REPO_ROOT}/env/nnssl.ext3"
 TEMPLATE="/share/apps/overlay-fs-ext3/overlay-25GB-500K.ext3.gz"
-export NNSSL_DIR="${REPO_ROOT}/nnssl"
+export NNSSL_DIR="${REPO_ROOT}/nnssl-novabro"
 export NNUNET_SSL_DIR="${REPO_ROOT}/nnUNet_ssl"
 export PIP_CACHE_DIR="/scratch/wmz2007/.cache/pip"   # keep pip cache off /home (30k-file quota)
 
-[[ -f "${NNSSL_DIR}/pyproject.toml" ]] || { echo "Error: clone nnssl into ${NNSSL_DIR} first" >&2; exit 1; }
+[[ -f "${NNSSL_DIR}/pyproject.toml" ]] || { echo "Error: run git submodule update --init nnssl-novabro first" >&2; exit 1; }
 [[ -f "${NNUNET_SSL_DIR}/pyproject.toml" ]] || { echo "Error: clone nnUNet master into ${NNUNET_SSL_DIR} first" >&2; exit 1; }
 mkdir -p "${REPO_ROOT}/env" "${PIP_CACHE_DIR}"
 

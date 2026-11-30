@@ -3,7 +3,7 @@
 # PPP training step speed-up (affinity vectorization)
 
 Guide for the `our-decoder-c1k_v1` slowdown on H200 (observed 2026-10-26, job 20945953).
-Related: `PatchPerPix/CODEBASE.md` (architecture), `ThreadedPrefetch` fix for the batch-handoff idle time
+Related: `PatchPerPix-novabro/CODEBASE.md` (architecture), `ThreadedPrefetch` fix for the batch-handoff idle time
 (a separate, earlier problem).
 
 ## Problem
@@ -30,7 +30,7 @@ Measurements from the logs:
 
 With `add_affinities = "loss"`, `UnetModelWrapper.forward` (`torch_model.py`) builds the ground-truth affinities on the GPU for
 `num_code_samples` (1024) sampled foreground locations per batch element, via
-`seg_to_affgraph_3d_multi_torch_code` (`PatchPerPix/PatchPerPix/util/train_util.py`). That function had two Python loops:
+`seg_to_affgraph_3d_multi_torch_code` (`PatchPerPix-novabro/PatchPerPix/util/train_util.py`). That function had two Python loops:
 
 1. one iteration per sampled location (batch 30 × 1024 ≈ 30k) doing
    `patches[idx] = seg[sample_loc[0], :, sample_loc[1]:sample_loc[1]+ps, ...]`. Slicing with GPU-tensor bounds forces a
@@ -59,10 +59,10 @@ allocator, varying shapes cause re-tuning workspace spikes and fragmentation.
 
 | file | change |
 |---|---|
-| `PatchPerPix/PatchPerPix/util/train_util.py` | New `_seg_to_aff_patches_vectorized(seg, nhood, psH, samples_loc)`; `seg_to_affgraph_3d_multi_torch_code` and `seg_to_affgraph_2d_multi_torch_code` now delegate to it (signatures unchanged). Other affinity variants (`seg_to_affgraph_*_torch`, `*_batch`) are untouched. |
-| `PatchPerPix/experiments/flylight/setups/setup01/torch_model.py` | Both `rand_loc_ids = torch.randint(...)` calls use `size=(sample_cnt,)` instead of `min(sample_cnt, n_fg)`. Elements with zero foreground are still skipped. |
-| `PatchPerPix/experiments/flylight/setups/setup01/train.py` | `torch.backends.cuda.matmul.allow_tf32 = True`, `torch.backends.cudnn.allow_tf32 = True` after `cudnn.benchmark = True`. |
-| `PatchPerPix/experiments/flylight/setups/setup01/configs/train/smoke_noval.toml` (new) | `[training] val_log_step = 2000`; stack after `smoke.toml` so validation does not distort s/iter timing. |
+| `PatchPerPix-novabro/PatchPerPix/util/train_util.py` | New `_seg_to_aff_patches_vectorized(seg, nhood, psH, samples_loc)`; `seg_to_affgraph_3d_multi_torch_code` and `seg_to_affgraph_2d_multi_torch_code` now delegate to it (signatures unchanged). Other affinity variants (`seg_to_affgraph_*_torch`, `*_batch`) are untouched. |
+| `PatchPerPix-novabro/experiments/flylight/setups/setup01/torch_model.py` | Both `rand_loc_ids = torch.randint(...)` calls use `size=(sample_cnt,)` instead of `min(sample_cnt, n_fg)`. Elements with zero foreground are still skipped. |
+| `PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py` | `torch.backends.cuda.matmul.allow_tf32 = True`, `torch.backends.cudnn.allow_tf32 = True` after `cudnn.benchmark = True`. |
+| `PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/train/smoke_noval.toml` (new) | `[training] val_log_step = 2000`; stack after `smoke.toml` so validation does not distort s/iter timing. |
 | `sbatch/ppp/tools/test_affgraph_vectorized.py` (new) | Randomized equivalence test, vectorized vs the original loop implementation (3D and 2D, includes zero background, multi-channel, corner locations). |
 
 Behavioral note: the only semantic change is (2). For batch elements with fewer than 1024 foreground voxels the

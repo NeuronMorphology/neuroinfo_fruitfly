@@ -20,7 +20,7 @@ import tempfile
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PRED = os.path.join(REPO, "PatchPerPix", "experiments", "flylight", "setups", "setup01", "predict_no_gp.py")
+PRED = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01", "predict_no_gp.py")
 CHECK = os.path.join(REPO, "sbatch", "ppp", "check_prediction_complete.py")
 
 

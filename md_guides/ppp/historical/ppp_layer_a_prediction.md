@@ -28,7 +28,7 @@ Primary sample: `R22C03-20180918_66_J2`. Exp: `metrics/ppp/ppp_basic_long8h`.
 
 ### Pred metrics (fg / numinst / patch)
 
-Overlay: [`PatchPerPix/experiments/flylight/setups/setup01/eval_pred.toml`](../../../PatchPerPix/experiments/flylight/setups/setup01/eval_pred.toml)
+Overlay: [`PatchPerPix-novabro/experiments/flylight/setups/setup01/eval_pred.toml`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/eval_pred.toml)
 (`prediction_only_test=true`).
 
 ```bash

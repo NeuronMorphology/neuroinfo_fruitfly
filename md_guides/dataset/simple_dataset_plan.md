@@ -262,11 +262,11 @@ neurons, thinner tubes.
 | `synthetic/simple_tubes/verify.py` | invariants in §6; `--regen` re-renders from the seed; `--fg-dir` checks fg CSVs |
 | `synthetic/simple_tubes/check_gpu_confetti.py` | numpy-vs-GPU confetti parity, GPU speed, picture of a GPU-noised crop |
 | `sbatch/ppp/prep/simple/generate_simple_sbatch.sh` | submitter writes the tree, then an array renders each part on `$SLURM_TMPDIR`, packs it and re-verifies it through the mount |
-| `PatchPerPix/.../setup01/gpu_confetti.py` | torch port of the confetti layers, applied to training batches on the GPU |
-| `PatchPerPix/.../setup01/train.py` | integer raw → `gp.Normalize(1/clipmax)` per source (float sources unchanged); `_TorchTrainWithGpuConfetti` hook; `[training.augmentation.gpu_confetti]` |
-| `PatchPerPix/.../setup01/predict_no_gp.py` | integer raw scaled by its `clipmax` attr |
-| `PatchPerPix/experiments/run_ppp.py` | `simple_v1` in `KNOWN_DATASETS` |
-| `PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py` | (all datasets) empty chunks really skipped, zstd + bitshuffle; `fg_rm_mask` / `write_array` helpers |
+| `PatchPerPix-novabro/.../setup01/gpu_confetti.py` | torch port of the confetti layers, applied to training batches on the GPU |
+| `PatchPerPix-novabro/.../setup01/train.py` | integer raw → `gp.Normalize(1/clipmax)` per source (float sources unchanged); `_TorchTrainWithGpuConfetti` hook; `[training.augmentation.gpu_confetti]` |
+| `PatchPerPix-novabro/.../setup01/predict_no_gp.py` | integer raw scaled by its `clipmax` attr |
+| `PatchPerPix-novabro/experiments/run_ppp.py` | `simple_v1` in `KNOWN_DATASETS` |
+| `PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py` | (all datasets) empty chunks really skipped, zstd + bitshuffle; `fg_rm_mask` / `write_array` helpers |
 | `.../configs/exp/dsexp/dsexp_simple_v1.toml` | data overlay; enables `gpu_confetti` for `simple_v1` |
 
 Run from the repo root as a module, e.g.

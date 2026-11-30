@@ -31,7 +31,7 @@ The earlier batch-handoff / `ThreadedPrefetch` fix is in
 
 How to get those settings:
 
-- **noenc on H200:** stack [`exp_v1_h200.toml`](../../PatchPerPix/experiments/flylight/setups/setup01/configs/exp/exp_v1_h200.toml)
+- **noenc on H200:** stack [`exp_v1_h200.toml`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/exp/exp_v1_h200.toml)
   on the preset. It sets 14 workers and fp16 raw, plus experiment_v1's 50k iterations / checkpoint every 2k /
   snapshot every 25k. `raw_fp16.toml` alone is **not** enough on H200: it keeps the preset's 28 workers on 16 CPUs.
 
@@ -141,7 +141,7 @@ Bench: bs63, `synth_vh`, 16 CPUs, no GPU work (jobs 20488811–13). The 45-min s
 (p10 8.2, p90 11.6), mean util ~60%, `memory.used` swinging 30–140 GB. Per-sample cost was the same as on L40S
 (0.34 s/sample for L40S bs22 job 21007371 and H200 bs30 job 20945953), so the faster GPU bought nothing.
 
-**Root cause.** `seg_to_affgraph_3d_multi_torch_code` (`PatchPerPix/PatchPerPix/util/train_util.py`) built
+**Root cause.** `seg_to_affgraph_3d_multi_torch_code` (`PatchPerPix-novabro/PatchPerPix/util/train_util.py`) built
 ground-truth affinities for 1024 sampled foreground locations per batch element with two Python loops: one per
 location (30 × 1024 slices with GPU-tensor bounds, a host sync each) and one per edge (343 edges × ~10 tiny
 kernels). That is ~10⁵ syncs/launches per step. The memory swings were probably cuDNN re-tuning for varying
@@ -151,7 +151,7 @@ decoder input shapes, since the sample count was `min(sample_cnt, n_fg)`.
 
 | File | Change |
 |---|---|
-| `PatchPerPix/PatchPerPix/util/train_util.py` | New `_seg_to_aff_patches_vectorized`: gathers only the centre and `nhood` voxels per patch in one advanced-indexing op, then `aff = any_C(center == off & center != 0) & fg[centre] & fg[offset]`. The 3D and 2D `*_torch_code` functions delegate to it. Output identical. |
+| `PatchPerPix-novabro/PatchPerPix/util/train_util.py` | New `_seg_to_aff_patches_vectorized`: gathers only the centre and `nhood` voxels per patch in one advanced-indexing op, then `aff = any_C(center == off & center != 0) & fg[centre] & fg[offset]`. The 3D and 2D `*_torch_code` functions delegate to it. Output identical. |
 | `setup01/torch_model.py` | Sample exactly `sample_cnt` locations per element (with replacement), so decoder shapes are constant. Elements with zero foreground are still skipped. |
 | `setup01/train.py` | TF32 on for fp32 matmul/conv outside autocast. |
 | `configs/train/smoke_noval.toml` | `val_log_step = 2000`; stack after `smoke.toml` so validation doesn't distort timing. |

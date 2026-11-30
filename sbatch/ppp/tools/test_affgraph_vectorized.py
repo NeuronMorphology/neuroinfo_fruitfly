@@ -9,7 +9,7 @@ import os
 
 import torch
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "PatchPerPix"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "PatchPerPix-novabro"))
 from PatchPerPix.util.train_util import (
     seg_to_affgraph_2d_multi_torch_code, seg_to_affgraph_3d_multi_torch_code)
 

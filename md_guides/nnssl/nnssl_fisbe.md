@@ -31,11 +31,11 @@ is the nnU-Net baseline's, unchanged. Only the encoder initialisation differs.
 
 | What | Path |
 |---|---|
-| nnssl clone (editable, gitignored) | `nnssl/`: fork `NovaBro/nnssl-novabro`, branch `fisbe-mae` = MIC-DKFZ 3d774e94 + our trainer |
+| nnssl (editable, submodule) | `nnssl-novabro/`: fork `NovaBro/nnssl-novabro`, branch `fisbe-mae` = MIC-DKFZ 3d774e94 + our trainer |
 | nnU-Net master clone (editable, gitignored) | `nnUNet_ssl/` @ ced6fd7 (2.9.0 dev; `nnUNet/` v2.8.1 stays for the baseline) |
 | Overlay / conda env | `env/nnssl.ext3` → `/ext3/miniforge3/envs/nnssl` (py 3.12, torch 2.8.0+cu128, torchvision 0.23.0, timm ≤ 1.0.16) |
 | Converter (tif → nii.gz + pretrain json + split) | `nnssl_work_folder/fisbe_to_nnssl.py` |
-| MAE trainers (committed in the nnssl fork) | `nnssl/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py` |
+| MAE trainers (committed in the nnssl fork) | `nnssl-novabro/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py` |
 | Fine-tune trainers (`nnUNet_extTrainer`) | `nnssl_work_folder/nnunet_trainers/FISBeFinetuneTrainer.py` |
 | MAE reconstruction check | `nnssl_work_folder/mae_recon_check.py` |
 | Jobs | `sbatch/nnssl/nnssl_{env_install,prep,smoke,pretrain,finetune,predict}_sbatch.sh`, shared `nnssl_common.sh` |
@@ -78,7 +78,7 @@ S7 test                   ARM=.. FT_TR=.. EXP=.. sbatch --export=ALL sbatch/nnss
 - nnssl only reads `.nii/.nii.gz/.nrrd` (its path rewrite raises on `.tif`), hence the nii.gz copy of the images.
 - nnssl's default split puts `int(n_subjects / 100)` = 0 subjects in val for 23 subjects; the converter writes
   `splits_final.json` itself (subject id = `Dataset601_FISBeCompletelyMAE__fisbe_completely__<case>`).
-- nnssl finds trainers only inside its package → our trainer is committed in the fork (`nnssl/`, branch `fisbe-mae`).
+- nnssl finds trainers only inside its package → our trainer is committed in the fork (submodule `nnssl-novabro/`, branch `fisbe-mae`).
 - Fine-tune trainers live in `nnssl_work_folder/nnunet_trainers/`, **not** `nnunet_work_folder/trainers/`: the 2.8.1
   baseline imports every module in its ext folder and would crash on 2.9-only imports.
 - nnU-Net 2.9 adds a sampling-location store to the preprocessed folder; that is why the fine-tune uses the

@@ -27,7 +27,7 @@ Example (repo root, inside the ppp container)::
 
 sbatch wrapper: ``sbatch/ppp/prep/himanshu/resample_himanshu_sbatch.sh``.
 The output dataset name (``himanshu_r044``) must be in ``KNOWN_DATASETS``
-(PatchPerPix/experiments/run_ppp.py) for list-mode inference.
+(PatchPerPix-novabro/experiments/run_ppp.py) for list-mode inference.
 """
 from __future__ import annotations
 

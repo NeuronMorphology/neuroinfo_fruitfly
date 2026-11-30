@@ -1,7 +1,7 @@
 """Exact-equality + timing check: seg_to_affgraph_3d_multi_torch (+ the noenc crop)
 vs torch_model.seg_to_affgraph_3d_multi_torch_cropped (training.fast_affinities).
 
-Run inside the ppp container from PatchPerPix/experiments/ (GPU):
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (GPU):
   python -u ../../sbatch/ppp/tools/test_fast_affinities.py
 Exits non-zero on any mismatch.
 """

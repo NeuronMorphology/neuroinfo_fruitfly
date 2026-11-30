@@ -1,8 +1,8 @@
 # PatchPerPix guides
 
 Guides for running PatchPerPix (PPP) on FISBe on NYU Greene. Code architecture lives in
-[`PatchPerPix/CODEBASE.md`](../../PatchPerPix/CODEBASE.md); the config catalog lives in
-[`setup01/configs/README.md`](../../PatchPerPix/experiments/flylight/setups/setup01/configs/README.md).
+[`PatchPerPix-novabro/CODEBASE.md`](../../PatchPerPix-novabro/CODEBASE.md); the config catalog lives in
+[`setup01/configs/README.md`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/README.md).
 Experiment plans and results live in [`md_guides/experiments/`](../experiments/).
 
 ## Which guide to read

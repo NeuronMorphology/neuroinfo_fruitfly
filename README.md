@@ -14,7 +14,7 @@ share the FISBe data and the HPC environment.
 
 | Path | Role |
 |------|------|
-| [`PatchPerPix/`](PatchPerPix/) | Proposal-free instance segmentation (see [`CODEBASE.md`](PatchPerPix/CODEBASE.md)) |
+| [`PatchPerPix-novabro/`](PatchPerPix-novabro/) | Proposal-free instance segmentation, submodule of our fork (see [`CODEBASE.md`](PatchPerPix-novabro/CODEBASE.md)) |
 | [`biapy_work_folder/`](biapy_work_folder/) | BiaPy 3D instance-seg configs, prep, Ray Tune, watershed tools |
 | [`web/`](web/) | FastAPI + React viewer for FISBe Zarrs and prediction overlays |
 | [`sbatch/`](sbatch/) | SLURM job scripts (`ppp/`, `biapy/`, `evalinstseg/`, `web/`, `vesselfm/`) |
@@ -79,7 +79,7 @@ echo "PID: $!"
 
 ## PatchPerPix
 
-Architecture reference: [`PatchPerPix/CODEBASE.md`](PatchPerPix/CODEBASE.md).
+Architecture reference: [`PatchPerPix-novabro/CODEBASE.md`](PatchPerPix-novabro/CODEBASE.md).
 Current ops: [`md_guides/ppp/ppp_overview.md`](md_guides/ppp/ppp_overview.md)
 (index of all PPP guides: [`md_guides/ppp/README.md`](md_guides/ppp/README.md)).
 
@@ -87,12 +87,12 @@ Current ops: [`md_guides/ppp/ppp_overview.md`](md_guides/ppp/ppp_overview.md)
 
 ```bash
 # Inside the ppp overlay
-cd PatchPerPix && pip install -e .
+cd PatchPerPix-novabro && pip install -e .   # submodule: git submodule update --init
 # Pin pycuda for Python 3.9 (2025.1+ breaks label/vote_instances)
 pip install 'pycuda<=2024.1.2'
 
 # Add FISBe arrays expected by PPP (raw_normalized, gt_instances_rm_5, …)
-python3 PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py \
+python3 PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
   --fisbe-root fisbe --opening-radius 1
 ```
 
@@ -108,10 +108,10 @@ sbatch sbatch/ppp/ppp_sbatch.sh
 bash sbatch/ppp/ppp_basic_long8h_chain.sh
 ```
 
-Entry point is `PatchPerPix/experiments/run_ppp.py` with `-d train validate_checkpoints predict decode label evaluate`.
-Configs live under `PatchPerPix/experiments/flylight/setups/setup01/` (base `default_train_code_l40s.toml` plus overlays such as `basic_long8h.toml`, `vi_th_0_*.toml`).
+Entry point is `PatchPerPix-novabro/experiments/run_ppp.py` with `-d train validate_checkpoints predict decode label evaluate`.
+Configs live under `PatchPerPix-novabro/experiments/flylight/setups/setup01/` (base `default_train_code_l40s.toml` plus overlays such as `basic_long8h.toml`, `vi_th_0_*.toml`).
 
-Active experiment roots are under `metrics/ppp/` (gitignored). Older runs may use `PatchPerPix/experiments/ppp_experiments/`.
+Active experiment roots are under `metrics/ppp/` (gitignored). Older runs may use `PatchPerPix-novabro/experiments/ppp_experiments/`.
 
 Prefer **separate jobs** for train vs predict/label (do not `@fork` train with PreCache after CUDA init). See comments in `run_ppp.py` and the `sbatch/ppp/ppp_basic_*` scripts.
 
@@ -120,8 +120,8 @@ Prefer **separate jobs** for train vs predict/label (do not `@fork` train with P
 TensorBoard is not installed in the `ppp` overlay, so the event files below are not written today. Train loss
 is parsed from `metrics/ppp/<exp>/run.log`. Validation loss and simple val metrics (fg dice/IoU/precision/recall,
 numinst/overlap accuracy, affinity F1) are written every `val_log_step` iterations to
-`metrics/ppp/<exp>/train/val_metrics.csv` by `PatchPerPix/experiments/flylight/setups/setup01/validation.py`.
-Plot both with `ipynb/ppp_training_log_tracker.ipynb` or `PatchPerPix/experiments/ppp_train_track.py --val`.
+`metrics/ppp/<exp>/train/val_metrics.csv` by `PatchPerPix-novabro/experiments/flylight/setups/setup01/validation.py`.
+Plot both with `ipynb/ppp_training_log_tracker.ipynb` or `PatchPerPix-novabro/experiments/ppp_train_track.py --val`.
 Details: `md_guides/ppp/ppp_overview.md` §6.
 
 ### How to view (after tensorboard is in the overlay)

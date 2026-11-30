@@ -14,11 +14,11 @@ Lookup order for NAME:
   4. legacy flat file directly in setup01/ (old checkouts / compat symlinks).
 
 The setup dir defaults to flylight/setups/setup01 and honours $SETUP_DIR
-(relative to PatchPerPix/experiments), like ppp_job.sh.
+(relative to PatchPerPix-novabro/experiments), like ppp_job.sh.
 
 CLI (one resolved path per line, exit 1 if any is missing):
   python3 sbatch/ppp/ppp_config_path.py vi_th_0_3.toml eval_rm200.toml
-  python3 sbatch/ppp/ppp_config_path.py --relative-to PatchPerPix/experiments NAME...
+  python3 sbatch/ppp/ppp_config_path.py --relative-to PatchPerPix-novabro/experiments NAME...
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import os
 import sys
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-EXPERIMENTS_DIR = os.path.join(_REPO_ROOT, "PatchPerPix", "experiments")
+EXPERIMENTS_DIR = os.path.join(_REPO_ROOT, "PatchPerPix-novabro", "experiments")
 SETUP_DIR = os.path.join(
     EXPERIMENTS_DIR, os.environ.get("SETUP_DIR") or os.path.join("flylight", "setups", "setup01"))
 CONFIG_DIR = os.path.join(SETUP_DIR, "configs")

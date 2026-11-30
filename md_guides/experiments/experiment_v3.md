@@ -103,7 +103,7 @@ fmap_dec_factors=1". The paper's code doubles the width per stage, so the mappin
 Each of these could become a follow-up arm. They are left out here so that only S, D and W change. Batch size 2
 at 160³ does match the paper's bs 2.
 
-Proposed overlay `PatchPerPix/experiments/flylight/setups/setup01/configs/exp/expv3/expv3_s6d2w64.toml`. It is not
+Proposed overlay `PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/exp/expv3/expv3_s6d2w64.toml`. It is not
 created yet; batch sizes get set from the P3 smoke test.
 
 ```toml

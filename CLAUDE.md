@@ -11,8 +11,8 @@ skeletonize → run NBLAST. There is no single application here; it is a collect
 independently-runnable subprojects that share the FISBe data and the HPC environment.
 
 The three things actually being worked on:
-1. **PatchPerPix** (`PatchPerPix/`) — proposal-free instance segmentation. Has its own detailed
-   architecture guide: **read `PatchPerPix/CODEBASE.md` before touching anything under `PatchPerPix/`.**
+1. **PatchPerPix** (`PatchPerPix-novabro/`, submodule) — proposal-free instance segmentation. Has its own detailed
+   architecture guide: **read `PatchPerPix-novabro/CODEBASE.md` before touching anything under `PatchPerPix-novabro/`.**
 2. **BiaPy** (`biapy_work_folder/`) — off-the-shelf 3D instance-segmentation workflow driven by a YAML config.
 3. **Web viewer** (`web/`) — FastAPI + React app for browsing FISBe Zarr volumes and overlaying
    model predictions. Has its own `web/README.md`.
@@ -36,7 +36,7 @@ Canonical launch (from `sbatch/ppp/ppp_sbatch.sh`):
 ```bash
 singularity exec --nv --overlay env/ppp.ext3:ro \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-  /bin/bash -c 'source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments/; \
+  /bin/bash -c 'source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments/; \
     python3 -u run_ppp.py --setup setup01 \
       --config flylight/setups/setup01/configs/base/default_train_code_l40s.toml \
       -d train validate_checkpoints predict decode label evaluate \
@@ -61,14 +61,17 @@ submit from `/scratch/wmz2007/neuroinfo_fruitfly`, not from inside `sbatch/`.
 (`fisbe/sqf/1k_v1.1`, `swc2img_1k_v1`), simple_v1 and the `raw_normalized` arrays in completely/partly were
 deleted — regenerate them before resuming.
 
-**`PatchPerPix/` is a git submodule** pointing at our fork `NovaBro/PatchPerPix-novabro`, branch `fisbe`
-(`upstream` = Kainmueller-Lab/PatchPerPix). Fresh clone: `git submodule update --init`. To change PPP code,
-commit and push inside `PatchPerPix/` first, then commit the updated gitlink (`git add PatchPerPix`) in this repo.
+**Forks as submodules.** `PatchPerPix-novabro/` → `NovaBro/PatchPerPix-novabro`, branch `fisbe`
+(`upstream` = Kainmueller-Lab/PatchPerPix), and `nnssl-novabro/` → `NovaBro/nnssl-novabro`, branch `fisbe-mae`
+(`upstream` = MIC-DKFZ/nnssl; holds our `FISBeMAETrainer`). Fresh clone: `git submodule update --init`. To change
+fork code, commit and push inside the submodule first, then commit the updated gitlink (`git add PatchPerPix-novabro`)
+in this repo. `env/ppp.ext3` / `env/nnssl.ext3` install them editable from these folders
+(`sbatch/env/reinstall_editable_sbatch.sh` repoints them after a move).
 
-`PatchPerPix/CODEBASE.md` is the authoritative architecture reference (pipeline, file call-graph,
+`PatchPerPix-novabro/CODEBASE.md` is the authoritative architecture reference (pipeline, file call-graph,
 TOML config sections, per-script function tables). Do not duplicate it here. Key facts to know up front:
 
-- Install once: `cd PatchPerPix && pip install -e .` (registers the `PatchPerPix` package so
+- Install once: `cd PatchPerPix-novabro && pip install -e .` (registers the `PatchPerPix` package so
   `experiments/run_ppp.py` can import it).
 - **Pin `pycuda<=2024.1.2` in the `ppp` overlay** (env is Python 3.9; pycuda 2025.1+ dropped 3.9
   support). With a newer pycuda the `label`/`vote_instances` step dies importing `pycuda.autoinit`
@@ -82,9 +85,9 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
 - Resume / re-run a specific experiment with `-id ppp_experiments/<exp_id>` (optionally
   `--run_from_exp`, `--checkpoint <N>` or `--test-checkpoint last`).
 - Data prep is a separate one-time step:
-  `python PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py --fisbe-root fisbe --opening-radius 1`
+  `python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py --fisbe-root fisbe --opening-radius 1`
 - The learning side (PyTorch + gunpowder, in `experiments/`) and the assembly side (CUDA graph
-  algorithm, in `PatchPerPix/vote_instances/`) communicate **only through Zarr files on disk**.
+  algorithm, in `PatchPerPix-novabro/PatchPerPix/vote_instances/`) communicate **only through Zarr files on disk**.
 
 ## BiaPy
 
@@ -124,7 +127,7 @@ The split manifest is `fisbe/sample_list_per_split.txt` (mirrored under
 
 ## Conventions & gotchas
 
-- **`PatchPerPix/experiments/ppp_experiments/`, `env/`, `fisbe/`, `downloads/`, and `web` build/venv
+- **`PatchPerPix-novabro/experiments/ppp_experiments/`, `env/`, `fisbe/`, `downloads/`, and `web` build/venv
   dirs are gitignored.** Don't add generated experiment output, overlays, or datasets to git.
 - Long-running jobs are commonly launched with `nohup … > <name>.txt 2>&1 &` and their logs
   (`running.txt`, `nohup.out`, `evaluate.txt`, `job.txt`) tracked manually — these are scratch logs,

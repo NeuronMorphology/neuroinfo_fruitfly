@@ -48,7 +48,7 @@ METRICS = E.METRICS
 STATE_DIR = os.path.join(METRICS, "opexp45")
 STATE = os.path.join(STATE_DIR, "state.json")
 STATUS_MD = os.path.join(REPO, "md_guides", "experiments", "opexp45_status.md")
-OPEXP_CFG_DIR = os.path.join(REPO, "PatchPerPix", "experiments", "flylight", "setups", "setup01",
+OPEXP_CFG_DIR = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01",
                              "configs", "exp", "opexp")
 
 # OP-EXP 4

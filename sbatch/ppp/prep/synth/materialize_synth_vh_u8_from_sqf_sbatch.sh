@@ -31,6 +31,6 @@ singularity exec \
   --overlay "${SQF}:ro" \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; ls /synth_MCFO/v1_u8 | head -5; \
-  python -u PatchPerPix/experiments/flylight/materialize_synth_links.py \
+  python -u PatchPerPix-novabro/experiments/flylight/materialize_synth_links.py \
     --dataset-root ${DATASET_ROOT} --src-root /synth_MCFO/v1_u8/samples \
     --splits ${SPLITS} ${DRY_FLAG}"

@@ -37,5 +37,5 @@ singularity exec \
   --overlay env/ppp.ext3:ro \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; \
-  python -u PatchPerPix/experiments/flylight/build_synth_vh.py \
+  python -u PatchPerPix-novabro/experiments/flylight/build_synth_vh.py \
     --src ${SRC} --out ${OUT} ${SAMPLE_LIST_FLAG} ${COPY_FLAG}"

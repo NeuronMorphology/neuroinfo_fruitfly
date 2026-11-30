@@ -48,7 +48,7 @@ import expv2_e1 as E  # noqa: E402  (shared helpers: run, job_states, scores, ..
 STATE_DIR = os.path.join(E.METRICS, "expv3")
 STATE = os.path.join(STATE_DIR, "state.json")
 STATUS_MD = os.path.join(REPO, "md_guides", "experiments", "expv3_status.md")
-CFG_DIR = os.path.join(REPO, "PatchPerPix", "experiments", "flylight", "setups", "setup01", "configs", "exp", "expv3")
+CFG_DIR = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01", "configs", "exp", "expv3")
 SIF = E.SIF
 PRESET = E.PRESET
 BASE = E.BASE

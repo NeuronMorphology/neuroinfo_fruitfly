@@ -45,7 +45,7 @@ singularity exec --nv \
   /bin/bash -c "
 source /ext3/env.sh
 conda activate ppp
-cd PatchPerPix/experiments/
+cd PatchPerPix-novabro/experiments/
 export CUDA_VISIBLE_DEVICES=0
 export PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

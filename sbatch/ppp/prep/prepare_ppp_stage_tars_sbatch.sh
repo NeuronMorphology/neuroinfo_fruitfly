@@ -29,5 +29,5 @@ singularity exec \
   "${SQF_OVERLAY_ARGS[@]}" \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; ${SQF_MOUNT_CHECK}\
-  python -u PatchPerPix/experiments/flylight/prepare_ppp_stage_tars.py \
+  python -u PatchPerPix-novabro/experiments/flylight/prepare_ppp_stage_tars.py \
     --fisbe-root fisbe --datasets ${DATASETS} --overwrite"

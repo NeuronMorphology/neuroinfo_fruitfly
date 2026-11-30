@@ -9,7 +9,7 @@ Answers "is the GPU starved, and by which node?" for a given TOML stack:
   3. throughput: full chain + PreCache(num_workers) + Stack(batch_size),
      batches/s as seen by the training loop.
 
-Run inside the ppp container from PatchPerPix/experiments/ (see
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (see
 bench_ppp_dataloader_sbatch.sh). Augmentation chain mirrors
 flylight/setups/setup01/train.py:train_until -- keep in sync.
 """

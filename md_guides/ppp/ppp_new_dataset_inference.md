@@ -118,9 +118,9 @@ Checklist for a new dataset name `<name>`:
 
 | Piece | What to do |
 |-------|------------|
-| Overlay TOML | Copy [`datasets_test_himanshu_20x.toml`](../../PatchPerPix/experiments/flylight/setups/setup01/configs/data/datasets_test_himanshu_20x.toml): set `test_datasets = ["<name>"]`, optional `max_test_samples` |
+| Overlay TOML | Copy [`datasets_test_himanshu_20x.toml`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/data/datasets_test_himanshu_20x.toml): set `test_datasets = ["<name>"]`, optional `max_test_samples` |
 | `--datasets` + `--config` | Must match. `--datasets` sizes / indexes the SLURM array; the TOML drives `run_ppp` |
-| `KNOWN_DATASETS` | Add `"<name>"` to the frozenset in [`run_ppp.py`](../../PatchPerPix/experiments/run_ppp.py) |
+| `KNOWN_DATASETS` | Add `"<name>"` to the frozenset in [`run_ppp.py`](../../PatchPerPix-novabro/experiments/run_ppp.py) |
 | Web (optional) | Nothing to register: the viewer lists any `fisbe/<dataset>/{train,val,test}/*.zarr` after a sidebar **Refresh**. PPP outputs nest under `<dataset>/`; cleanup allowlists still need the name. |
 
 Himanshu overlay (reference):

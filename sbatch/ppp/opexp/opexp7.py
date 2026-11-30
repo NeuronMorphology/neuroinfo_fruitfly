@@ -35,7 +35,7 @@ E.ACCOUNT = ACCOUNT
 STATE_DIR = os.path.join(E.METRICS, "opexp7")
 STATE = os.path.join(STATE_DIR, "state.json")
 STATUS_MD = os.path.join(REPO, "md_guides", "experiments", "opexp7_status.md")
-CFG_DIR = os.path.join(REPO, "PatchPerPix", "experiments", "flylight", "setups", "setup01", "configs", "exp", "opexp")
+CFG_DIR = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01", "configs", "exp", "opexp")
 
 SRC_EXP, SRC_CKPT = "expv2-e1.1-pre-n1000", 20000
 FT_ITERS, WARMUP_FRAC = 6000, 0.10
@@ -79,7 +79,7 @@ def initial_state():
 # ----------------------------------------------------------------------------- gate
 
 def submit_gate(state):
-    inner = ("source /ext3/env.sh; conda activate ppp; cd PatchPerPix/experiments; "
+    inner = ("source /ext3/env.sh; conda activate ppp; cd PatchPerPix-novabro/experiments; "
              "python -u -W ignore::FutureWarning ../../sbatch/ppp/tools/test_lora.py "
              f"--config ../../metrics/ppp/{SRC_EXP}/config.toml "
              f"--checkpoint ../../metrics/ppp/{SRC_EXP}/train/train_net_checkpoint_{SRC_CKPT}")

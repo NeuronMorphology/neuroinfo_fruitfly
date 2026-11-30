@@ -9,7 +9,7 @@ splits) and **train GPU utilization** for the FISBe PPP runs under
 `metrics/ppp/ppp_basic_long8h`.
 
 Companion post-mortem / job plumbing: [`ppp_recommendations.md`](ppp_recommendations.md).
-Architecture: [`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md).
+Architecture: [`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md).
 
 Primary debug sample: `R22C03-20180918_66_J2` (GT = 2 neurons under
 `gt_instances_rm_5`).
@@ -134,7 +134,7 @@ settings.
 | B5 numinst equal | `[0.334, 0.334]` | soft F1 0.144 but Pred 902 — not a winner |
 | B6 `do_nms` / B7 `aff_vote` | evaluate `18343360`/`18343361` | soft F1 **0.123** = baseline |
 
-Overlays: `PatchPerPix/experiments/flylight/setups/setup01/vi_th_0_{3..7}.toml`  
+Overlays: `PatchPerPix-novabro/experiments/flylight/setups/setup01/vi_th_0_{3..7}.toml`  
 **Stop VI tweaking on this recipe.** Next: capacity under new `-id` (§8 / `ppp_basic_fmaps24`).
 
 ---
@@ -258,7 +258,7 @@ When one setting wins on the pilot sample:
 | Full test @ 70000 | `sbatch sbatch/ppp/ppp_basic_long8h_full_test_sbatch.sh` |
 | fmaps24 overlay | `…/setup01/basic_fmaps24.toml` (`num_fmaps=24`) |
 | fmaps24 chain | `bash sbatch/ppp/ppp_basic_fmaps24_chain.sh` |
-| Soft eval overlay | `PatchPerPix/experiments/flylight/setups/setup01/eval_rm0.toml` |
+| Soft eval overlay | `PatchPerPix-novabro/experiments/flylight/setups/setup01/eval_rm0.toml` |
 | Long overlay (closed) | `…/setup01/basic_long8h.toml` |
 | Diagnose script | `sbatch/ppp/tools/diagnose_ppp_basic_instances.py` |
 | Exp outputs (closed) | `metrics/ppp/ppp_basic_long8h/` |

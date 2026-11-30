@@ -5,7 +5,7 @@ per-section timings (UNet fwd, code/numinst heads, affinity targets, patch gathe
 decoder, loss, backward, optimizer), a torch.profiler kernel table, and variants
 (cudnn.benchmark off, no AMP, channels_last, smaller batch / input).
 
-Run inside the ppp container from PatchPerPix/experiments/ (see
+Run inside the ppp container from PatchPerPix-novabro/experiments/ (see
 profile_ppp_step_sbatch.sh). Model/loss construction and the step mirror
 flylight/setups/setup01/train.py:train_until and gunpowder TorchTrainExt
 (autocast + GradScaler(init_scale=8192, growth_interval=200), zero_grad, fwd, loss,

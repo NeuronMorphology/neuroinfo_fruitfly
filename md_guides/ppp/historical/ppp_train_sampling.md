@@ -8,7 +8,7 @@ How `train.py` chooses training crops, why a run can sit at 0% GPU for ~2 h befo
 iteration 1, and what the sampling-related config keys actually do.
 
 Code references are to
-[`PatchPerPix/experiments/flylight/setups/setup01/train.py`](../../../PatchPerPix/experiments/flylight/setups/setup01/train.py)
+[`PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/train.py)
 (local, modified copy). `gp.CreateMask` lives in the gunpowder fork inside the `ppp` overlay
 (`/ext3/miniforge3/envs/ppp/lib/python3.9/site-packages/gunpowder/nodes/create_mask.py`).
 
@@ -79,7 +79,7 @@ Precompute foreground coordinates once, offline; at train time pick one and plac
 
 ### Offline: `prepare_fg_points_csv.py`
 
-[`PatchPerPix/experiments/flylight/prepare_fg_points_csv.py`](../../../PatchPerPix/experiments/flylight/prepare_fg_points_csv.py)
+[`PatchPerPix-novabro/experiments/flylight/prepare_fg_points_csv.py`](../../../PatchPerPix-novabro/experiments/flylight/prepare_fg_points_csv.py)
 — **local script, not in upstream PatchPerPix** (untracked in the `PatchPerPix/` clone, created 2026-09-29).
 
 - Reads `volumes/gt_fg_rm_5`, keeps FG voxels whose z, y, x are all multiples of `--stride`
@@ -98,7 +98,7 @@ Because `add_partly = true`, every partly source also needs a CSV. Generate them
 (CPU-only, ~1 min/volume; run in the `ppp` container on a compute node):
 
 ```bash
-python PatchPerPix/experiments/flylight/prepare_fg_points_csv.py \
+python PatchPerPix-novabro/experiments/flylight/prepare_fg_points_csv.py \
   --splits partly/train,partly/val,partly/test
 ```
 

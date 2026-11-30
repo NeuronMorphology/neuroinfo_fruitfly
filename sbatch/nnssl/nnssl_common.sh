@@ -55,8 +55,8 @@ export TORCH_HOME="/scratch/wmz2007/.cache/torch"   # lpips/torchvision download
 
 # nnssl only finds trainers inside its own package. FISBeMAETrainer is committed in the nnssl clone
 # (fork NovaBro/nnssl-novabro, branch fisbe-mae), which the overlay installs editable.
-SSL_TRAINER="${REPO_ROOT}/nnssl/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py"
-[[ -f "${SSL_TRAINER}" ]] || echo "WARNING: ${SSL_TRAINER} missing: nnssl/ must be on the fisbe-mae branch" >&2
+SSL_TRAINER="${REPO_ROOT}/nnssl-novabro/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py"
+[[ -f "${SSL_TRAINER}" ]] || echo "WARNING: ${SSL_TRAINER} missing: run git submodule update --init nnssl-novabro" >&2
 
 # nnssl_exec "<shell command>": run inside the nnssl overlay (GPU passthrough if present).
 NV_FLAG=()

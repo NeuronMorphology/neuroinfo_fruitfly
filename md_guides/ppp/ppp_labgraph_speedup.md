@@ -124,8 +124,8 @@ blocks, but each sample now takes minutes instead of hours.
 
 | File | Change |
 |------|--------|
-| `PatchPerPix/experiments/run_ppp.py` | New `_parent_log_spec()` / `_configure_child_logging()`. `fork` and `fork_return` pass the parent's root log level and `FileHandler` paths to `_fork_worker` / `_fork_return_worker`, which call `logging.basicConfig(..., force=True)`. Child INFO logs now reach `.out` and `run.log` (as `INFO:__mp_main__` / `INFO:PatchPerPix...`). |
-| `PatchPerPix/PatchPerPix/vote_instances/utilVoteInstances.py` | New `timed(name)` context manager that logs `time <name>: <s>s`. |
+| `PatchPerPix-novabro/experiments/run_ppp.py` | New `_parent_log_spec()` / `_configure_child_logging()`. `fork` and `fork_return` pass the parent's root log level and `FileHandler` paths to `_fork_worker` / `_fork_return_worker`, which call `logging.basicConfig(..., force=True)`. Child INFO logs now reach `.out` and `run.log` (as `INFO:__mp_main__` / `INFO:PatchPerPix...`). |
+| `PatchPerPix-novabro/PatchPerPix/vote_instances/utilVoteInstances.py` | New `timed(name)` context manager that logs `time <name>: <s>s`. |
 | `.../vote_instances.py` (`to_instance_seg`) | Timers around `copy_affs_to_managed`, `filter_patches`, `consensus`, `ranking`, `foreground_cover`, `thin_cover`, `patch_pairs`, `patch_graph`. Logs the selected patch count and the pair count. |
 | `.../stitch_patch_graph.py` | Timers around `load_affs`, `do_block`, `clean_mask`, `skeletonize_bb`, `stitch_vote_instances`, `inter_block_pairs`, `inter_block_load_affs`, `inter_block_do_block`, and `all-block-stitching`. Logs per-block shape, foreground voxels, and patch pairs, and per-inter-block candidates and pairs. |
 

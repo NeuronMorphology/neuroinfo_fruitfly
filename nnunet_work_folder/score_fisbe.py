@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Score a folder of instance label volumes against FISBe GT with the same evalinstseg call that
-PatchPerPix's `-d evaluate` makes (PatchPerPix/experiments/run_ppp.py evaluate_file call + setup01
+PatchPerPix's `-d evaluate` makes (PatchPerPix-novabro/experiments/run_ppp.py evaluate_file call + setup01
 [evaluation] TOML: cldice localization, greedy assignment, evaluate_false_labels, general metrics
 avg_gt_skel_coverage / avg_f1_cov_score / false_merge / false_split, fm/fs thresholds 0.1/0.05), and
 report both aggregates used in this repo:

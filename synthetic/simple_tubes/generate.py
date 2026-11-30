@@ -65,8 +65,8 @@ PRESETS = {
 
 @functools.lru_cache(maxsize=None)
 def ppp_module(name: str):
-    """Import PatchPerPix/experiments/flylight/<name>.py (not a package) by path."""
-    path = REPO_ROOT / "PatchPerPix" / "experiments" / "flylight" / f"{name}.py"
+    """Import PatchPerPix-novabro/experiments/flylight/<name>.py (not a package) by path."""
+    path = REPO_ROOT / "PatchPerPix-novabro" / "experiments" / "flylight" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(f"_ppp_{name}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

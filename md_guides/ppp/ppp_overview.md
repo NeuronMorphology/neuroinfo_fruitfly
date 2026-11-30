@@ -2,8 +2,8 @@
 
 How to run FISBe PatchPerPix on NYU Greene. Index of all PPP guides: [`README.md`](README.md).
 
-- Architecture: [`PatchPerPix/CODEBASE.md`](../../PatchPerPix/CODEBASE.md)
-- Configs: [`setup01/configs/README.md`](../../PatchPerPix/experiments/flylight/setups/setup01/configs/README.md)
+- Architecture: [`PatchPerPix-novabro/CODEBASE.md`](../../PatchPerPix-novabro/CODEBASE.md)
+- Configs: [`setup01/configs/README.md`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/README.md)
 - Launchers: [`ppp_submit_train.sh`](../../sbatch/ppp/ppp_submit_train.sh) and
   [`ppp_submit_test.sh`](../../sbatch/ppp/ppp_submit_test.sh), which both call
   [`ppp_job.sh`](../../sbatch/ppp/ppp_job.sh)
@@ -15,7 +15,7 @@ Submit everything from the **repo root** (`/scratch/wmz2007/neuroinfo_fruitfly`)
 ## 1. Pipeline
 
 Learning (PyTorch / gunpowder) and assembly (CUDA vote_instances) talk **only through Zarr/HDF on disk**.
-One entry point, `PatchPerPix/experiments/run_ppp.py`, with `-d` tasks:
+One entry point, `PatchPerPix-novabro/experiments/run_ppp.py`, with `-d` tasks:
 
 ```text
 train → predict → [decode if train_code] → label → evaluate
@@ -250,7 +250,7 @@ Configs merge left to right (later wins):
 Configs live in role folders under `setup01/configs/` (`base/`, `presets/`, `data/`, `train/`, `exp/`, `vi/`,
 `eval/`, `archive/`). Pass **bare file names**; `ppp_config_path.py` finds the one match (`archive/` is
 skipped). The folder-by-folder catalog is
-[`configs/README.md`](../../PatchPerPix/experiments/flylight/setups/setup01/configs/README.md).
+[`configs/README.md`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/README.md).
 The per-key dictionary is the archived [`ppp_config_defaults.md`](historical/ppp_config_defaults.md) (written
 against an older defaults file; trust the live TOMLs for values).
 
@@ -305,7 +305,7 @@ can hide over-fragmentation and inflate F1. Metric walkthrough: archived
   `overlap_precision`/`overlap_recall`; `aff_acc`/`aff_precision`/`aff_recall`/`aff_f1` (on gt-fg voxels). These are
   voxel-level only; instance metrics (avF1, C, FM, FS, …) still come from `-d validate_checkpoints`.
   Plot with `ipynb/ppp_training_log_tracker.ipynb` or
-  `python PatchPerPix/experiments/ppp_train_track.py metrics/ppp/<exp>/run.log --val --val-plot out.png`.
+  `python PatchPerPix-novabro/experiments/ppp_train_track.py metrics/ppp/<exp>/run.log --val --val-plot out.png`.
   Runs from before 2026-11-06 logged one random val batch as an ordinary `Train process` line at
   `iteration % val_log_step == 2` (a spike in the train curve); pass `legacy_val_log_step=2000`
   (`--legacy-val-log-step 2000`) to split those off.

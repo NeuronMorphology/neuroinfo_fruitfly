@@ -14,8 +14,8 @@ import zarr
 # Import decode module from setups path without full package init.
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 SETUP = os.path.join(
-    ROOT, "PatchPerPix/experiments/flylight/setups/setup01")
-sys.path.insert(0, os.path.join(ROOT, "PatchPerPix/experiments"))
+    ROOT, "PatchPerPix-novabro/experiments/flylight/setups/setup01")
+sys.path.insert(0, os.path.join(ROOT, "PatchPerPix-novabro/experiments"))
 sys.path.insert(0, SETUP)
 
 # Stub relative import dependency before loading decode.

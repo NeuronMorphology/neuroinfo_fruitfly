@@ -1,5 +1,5 @@
 """Check Autoencoder decoder with upsample_conv_first=True equals the default (fp32 + AMP).
-Run from PatchPerPix/experiments inside the ppp container (see test_decoder_upsample_equiv_sbatch.sh)."""
+Run from PatchPerPix-novabro/experiments inside the ppp container (see test_decoder_upsample_equiv_sbatch.sh)."""
 import copy, os, sys
 import toml, torch
 sys.path.insert(0, os.getcwd())

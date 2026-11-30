@@ -15,7 +15,7 @@ Companion docs:
 
 - [`ppp_config_defaults.md`](ppp_config_defaults.md) — `[data]` list mode, `*_datasets`
 - [`ppp_sbatch_consolidation.md`](ppp_sbatch_consolidation.md) — `ppp_submit.sh` / `ppp_job.sh`
-- [`PatchPerPix/CODEBASE.md`](../../../PatchPerPix/CODEBASE.md) — pipeline architecture
+- [`PatchPerPix-novabro/CODEBASE.md`](../../../PatchPerPix-novabro/CODEBASE.md) — pipeline architecture
 
 Submit from the **repo root**.
 
@@ -137,7 +137,7 @@ stem only).
 Prep all folders the same way:
 
 ```bash
-python PatchPerPix/experiments/flylight/prepare_fisbe_for_ppp.py \
+python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
   --fisbe-root fisbe --opening-radius 1
 ```
 
@@ -164,7 +164,7 @@ Phase 3  base/log/<dataset>/<sample>/run.log
 
 | File | Change |
 |------|--------|
-| [`PatchPerPix/experiments/run_ppp.py`](../../../PatchPerPix/experiments/run_ppp.py) | `--split val\|test` retargets `test_data` for list-mode discovery + output folder **without** `_cli_test_data`; rejects flat `--sample` |
+| [`PatchPerPix-novabro/experiments/run_ppp.py`](../../../PatchPerPix-novabro/experiments/run_ppp.py) | `--split val\|test` retargets `test_data` for list-mode discovery + output folder **without** `_cli_test_data`; rejects flat `--sample` |
 | [`sbatch/ppp/ppp_job.sh`](../../../sbatch/ppp/ppp_job.sh) | List mode for both val and test; no SAMPLE strip; omit `--test-data`; pass `--split`; namespaced default sample |
 | [`sbatch/ppp/ppp_submit.sh`](../../../sbatch/ppp/ppp_submit.sh) | Default `--sample completely/R22C03-…`; reject flat `--sample` |
 
@@ -208,8 +208,8 @@ DATASETS=completely,partly sbatch --partition=cs sbatch/ppp/prep/prepare_ppp_sta
 
 **2b. Config overlays**
 
-- [`datasets_completely_partly.toml`](../../../PatchPerPix/experiments/flylight/setups/setup01/datasets_completely_partly.toml)
-- [`datasets_test_synthetic.toml`](../../../PatchPerPix/experiments/flylight/setups/setup01/datasets_test_synthetic.toml)
+- [`datasets_completely_partly.toml`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/datasets_completely_partly.toml)
+- [`datasets_test_synthetic.toml`](../../../PatchPerPix-novabro/experiments/flylight/setups/setup01/datasets_test_synthetic.toml)
 
 ```bash
 ./sbatch/ppp/ppp_submit.sh train <preset> --datasets completely,partly \
@@ -238,7 +238,7 @@ Infer/eval arrays still read scratch `fisbe/` with matching `--datasets`.
 
 | File | Change |
 |------|--------|
-| [`run_ppp.py`](../../../PatchPerPix/experiments/run_ppp.py) | No `--sample` → `base/run.log`; with `--sample` → `base/log/<dataset>/<stem>/run.log` |
+| [`run_ppp.py`](../../../PatchPerPix-novabro/experiments/run_ppp.py) | No `--sample` → `base/run.log`; with `--sample` → `base/log/<dataset>/<stem>/run.log` |
 | [`cleanup_ppp_infer.sh`](../../../sbatch/ppp/tools/cleanup_ppp_infer.sh) | Never deletes `log/`; optional `--purge-legacy-sample-logs` for old dirs |
 
 ```bash

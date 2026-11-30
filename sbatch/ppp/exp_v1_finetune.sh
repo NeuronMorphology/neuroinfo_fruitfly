@@ -24,7 +24,7 @@ if (( $# < 3 )); then sed -n '2,13p' "$0" >&2; exit 1; fi
 PRESET="$1"; SRC="$2"; CKPT="$3"; shift 3
 FT_ITERS="${FT_ITERS:-50000}"
 
-SETUP="PatchPerPix/experiments/flylight/setups/setup01/configs/exp"
+SETUP="PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/exp"
 SRC_CKPT="metrics/ppp/${SRC}/train/train_net_checkpoint_${CKPT}"
 EXP_ID="exp3-${SRC#our-}-ft${CKPT}-completely"
 DST_DIR="metrics/ppp/${EXP_ID}/train"
