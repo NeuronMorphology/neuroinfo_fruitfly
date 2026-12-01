@@ -8,8 +8,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-ORIGINAL_DIR = Path("fisbe/completely/test")
-ORIGINAL_MIP_DIR = Path("fisbe/mips/completely/test")
+ORIGINAL_DIR = Path("datasets/fisbe/completely/test")
+ORIGINAL_MIP_DIR = Path("datasets/fisbe/mips/completely/test")
 
 PCT_LOW, PCT_HIGH, GAMMA = 1.0, 99.5, 0.72
 
