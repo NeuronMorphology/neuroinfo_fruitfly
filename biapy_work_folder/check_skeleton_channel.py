@@ -24,7 +24,7 @@ import zarr
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "BiaPy-novabro"))
 
-from biapy.data.pre_processing.labels_to_channels import labels_into_channels  # noqa: E402
+from biapy.data.pre_processing import labels_into_channels  # noqa: E402
 
 DEFAULT_LABEL_DIR = REPO_ROOT / "fisbe" / "biapy-channel-scale-zarr" / "train" / "label"
 

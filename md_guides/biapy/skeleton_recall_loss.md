@@ -20,14 +20,9 @@ flowchart TB
     CHK["check_configuration.py<br/>auto-append Sk → opts → I"]
   end
 
-  subgraph PRE["Preprocessing / cache"]
-    CIC["create_instance_channels()"]
+  subgraph TRAIN["Train loop (channels built on the fly per patch, no disk cache)"]
+    GEN["pair_base_data_generator.load_sample<br/>labels → channel stack; regen Sk after aug; drop I"]
     LIC["labels_into_channels()<br/>per-instance skeletonize → dilate → clip to FG"]
-    CACHE["Instance-channel cache / Zarr<br/>suffix includes _Sk.dilation-N"]
-  end
-
-  subgraph TRAIN["Train loop"]
-    GEN["pair_base_data_generator<br/>regen Sk after aug; drop I"]
     HEAD["instance_seg.py<br/>skip Sk/We/I for heads & metrics"]
     LOSS["instance_segmentation_loss<br/>aux Sk + SoftSkeletonRecallLoss on F/M"]
     SSR["SoftSkeletonRecallLoss<br/>−recall(σ(pred), Sk)"]
@@ -35,10 +30,8 @@ flowchart TB
 
   YAML --> DEF
   DEF --> CHK
-  CHK --> CIC
-  CIC --> LIC
-  LIC --> CACHE
-  CACHE --> GEN
+  CHK --> GEN
+  GEN --> LIC
   CHK --> HEAD
   HEAD --> LOSS
   GEN --> LOSS
@@ -98,9 +91,7 @@ flowchart LR
   subgraph files["Files"]
     A["config/config.py"]
     B["engine/check_configuration.py"]
-    C["data/pre_processing/channel_layout.py"]
-    D["data/pre_processing/labels_to_channels.py"]
-    E["data/pre_processing/instance_channels.py"]
+    C["data/pre_processing.py"]
     F["data/generators/pair_base_data_generator.py"]
     G["engine/instance_seg.py"]
     H["engine/metrics.py"]
@@ -111,10 +102,7 @@ flowchart LR
   I --> A
   A --> B
   B --> C
-  B --> E
-  E --> D
   C --> F
-  D --> F
   B --> G
   G --> H
   H --> J
@@ -124,10 +112,10 @@ flowchart LR
 |------|--------|----------------------------------|
 | `biapy/config/config.py` | `_C.LOSS.SKELETON_RECALL` | Declares ENABLE / WEIGHT / TUBE_DILATIONS / TARGET_CHANNEL |
 | `biapy/engine/check_configuration.py` | instance-seg block (~664–688) | Appends `Sk`, fills `Sk.dilation`, validates TARGET_CHANNEL, appends `I` when regen needed, builds cache **suffix**, skips `Sk` in auto `DATA_CHANNELS_LOSSES` |
-| `biapy/data/pre_processing/channel_layout.py` | `instance_channel_needs_regen("Sk")` | Always `True` — warped thin centreline ≠ skeleton of warped mask |
-| `biapy/data/pre_processing/labels_to_channels.py` | `labels_into_channels` (`Sk` block) | Per-instance `skeletonize` → optional `dilation` → clip to foreground → write `Sk` column |
-| `biapy/data/pre_processing/instance_channels.py` | `create_instance_channels` | Offline preprocessing that calls `labels_into_channels` into the channel cache |
-| `biapy/data/generators/pair_base_data_generator.py` | `regen_mask_map` + `__getitem__` | After spatial aug: regenerate `Sk` from `I`; `np.delete(..., instance_channel)` drops `I` |
+| `biapy/data/pre_processing.py` | `instance_channel_needs_regen("Sk")` | Always `True` — warped thin centreline ≠ skeleton of warped mask |
+| `biapy/data/pre_processing.py` | `labels_into_channels` (`Sk` block) | Per-instance skeleton (shared `_instance_skeleton` cache) → optional `dilation` → clip to foreground → write `Sk` column |
+| `biapy/data/pre_processing.py` | `instance_channel_names` | Leaves `Sk` (like `I`/`We`) out of the predicted output channels |
+| `biapy/data/generators/pair_base_data_generator.py` | `load_sample` + `regen_mask_map` | Builds the channel stack (incl. `Sk`) on the fly per patch (no disk cache since the 2026-12-01 upstream merge); after spatial aug regenerates `Sk` from `I`, then drops `I` |
 | `biapy/engine/instance_seg.py` | head / metric / loss setup | Skips `I`/`We`/`Sk` for heads & train metrics; constructs `instance_segmentation_loss(..., skeleton_recall_weight=…, skeleton_target_channel=…)` |
 | `biapy/engine/metrics.py` | `SoftSkeletonRecallLoss` | \(-\mathrm{recall}(\sigma(\hat y), S_k)\) |
 | `biapy/engine/metrics.py` | `instance_segmentation_loss` | Treats `Sk` as aux GT; adds weighted Soft Skeleton Recall on `F`/`M` |

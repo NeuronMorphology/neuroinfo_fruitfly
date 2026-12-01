@@ -20,11 +20,11 @@ sys.path.insert(0, str(REPO_ROOT / "BiaPy-novabro"))
 
 from biapy.config import Config  # noqa: E402
 from biapy.data.norm import normalize_mask  # noqa: E402
-from biapy.data.pre_processing.channel_layout import (  # noqa: E402
+from biapy.data.pre_processing import (  # noqa: E402
     channel_physical_offsets,
     instance_channel_needs_regen,
+    labels_into_channels,
 )
-from biapy.data.pre_processing.labels_to_channels import labels_into_channels  # noqa: E402
 from biapy.engine.check_configuration import check_configuration  # noqa: E402
 
 
