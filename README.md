@@ -19,7 +19,7 @@ share the FISBe data and the HPC environment.
 | [`web/`](web/) | FastAPI + React viewer for FISBe Zarrs and prediction overlays |
 | [`sbatch/`](sbatch/) | SLURM job scripts (`ppp/`, `biapy/`, `evalinstseg/`, `web/`, `vesselfm/`) |
 | [`md_guides/`](md_guides/) | Experiment notes (`ppp/`, `biapy/`, `vesselfm/`, `web/`) |
-| [`ipynb/`](ipynb/) | Exploratory notebooks (EDA, augmentation review, metrics) |
+| [`ipynb/`](ipynb/) | Exploratory notebooks by topic (`eda/`, `biapy/`, `ppp/`, `hpc/`); index in [`ipynb/README.md`](ipynb/README.md) |
 | [`evaluate-instance-segmentation/`](evaluate-instance-segmentation/) | Upstream eval tooling (`evalinstseg`) |
 | `metrics/` | Run outputs (gitignored): `metrics/ppp/`, `metrics/biapy/` |
 | `env/` | Singularity ext3 overlays (gitignored) |
@@ -57,20 +57,24 @@ Upstream installs (inside the matching overlay):
 
 ## Dataset
 
-Volumes are **Zarr, CZYX**, under `fisbe/completely/{train,val,test}/` (and `fisbe/partly/`).
-The split manifest is `fisbe/sample_list_per_split.txt`.
+All data lives under `datasets/<category>/<name>/` with categories `fisbe` (FISBe real + GT), `synthetic`
+and `flylight` (FlyLight MCFO, no GT), plus `datasets/derived/` for tool-formatted copies. The catalog and
+conventions are in [`datasets/README.md`](datasets/README.md). `fisbe/` is only a symlink shim kept for PatchPerPix.
+
+Volumes are **Zarr, CZYX**, under `datasets/fisbe/completely/{train,val,test}/` (and `datasets/fisbe/partly/`).
+The split manifest is `datasets/fisbe/sample_list_per_split.txt`.
 
 ### FISBe download
 
 ```bash
 nohup bash -c '
-  mkdir -p fisbe &&
+  mkdir -p datasets/fisbe &&
   echo "[$(date)] Starting download..." &&
   curl -L -s -w "[$(date)] Download complete: %{size_download} bytes, %{time_total}s\n" \
-    https://zenodo.org/api/records/10875063/files-archive -o fisbe/archive.zip &&
+    https://zenodo.org/api/records/10875063/files-archive -o datasets/fisbe/archive.zip &&
   echo "[$(date)] Extracting..." &&
-  unzip -o fisbe/archive.zip -d fisbe/ &&
-  rm fisbe/archive.zip &&
+  unzip -o datasets/fisbe/archive.zip -d datasets/fisbe/ &&
+  rm datasets/fisbe/archive.zip &&
   echo "[$(date)] Done."
 ' > download.txt 2>&1 &
 
@@ -121,7 +125,7 @@ TensorBoard is not installed in the `ppp` overlay, so the event files below are 
 is parsed from `metrics/ppp/<exp>/run.log`. Validation loss and simple val metrics (fg dice/IoU/precision/recall,
 numinst/overlap accuracy, affinity F1) are written every `val_log_step` iterations to
 `metrics/ppp/<exp>/train/val_metrics.csv` by `PatchPerPix-novabro/experiments/flylight/setups/setup01/validation.py`.
-Plot both with `ipynb/ppp_training_log_tracker.ipynb` or `PatchPerPix-novabro/experiments/ppp_train_track.py --val`.
+Plot both with `ipynb/ppp/ppp_training_log_tracker.ipynb` or `PatchPerPix-novabro/experiments/ppp_train_track.py --val`.
 Details: `md_guides/ppp/ppp_overview.md` §6.
 
 ### How to view (after tensorboard is in the overlay)
@@ -156,7 +160,7 @@ Docs: https://biapy.readthedocs.io/en/latest/workflows/semantic_segmentation.htm
 ### Data prep
 
 ```bash
-python biapy_work_folder/biapy_prep_main.py -o fisbe/biapy-channel-scale-zarr ...
+python biapy_work_folder/biapy_prep_main.py -o datasets/derived/biapy-channel-scale-zarr ...
 ```
 
 ### Train / test (SLURM)
@@ -200,9 +204,9 @@ Example (`evalinstseg` from the evaluate-instance-segmentation env):
 evalinstseg \
   --res_file path/to/per_image_instances_zarr \
   --res_key volumes/pred_instance \
-  --gt_file fisbe/completely/test \
+  --gt_file datasets/fisbe/completely/test \
   --gt_key volumes/gt_instances \
-  --split_file fisbe/sample_list_per_split.txt \
+  --split_file datasets/fisbe/sample_list_per_split.txt \
   --out_dir tests/results/biapy \
   --app flylight
 ```
@@ -220,4 +224,4 @@ Full setup, tunneling, and API details: [`web/README.md`](web/README.md).
 ## Guides and notebooks
 
 - Experiment write-ups: [`md_guides/`](md_guides/)
-- Augmentation / metric notebooks: [`ipynb/`](ipynb/), helpers under [`ipynb/view_augments/`](ipynb/view_augments/)
+- Augmentation / metric notebooks: [`ipynb/biapy/`](ipynb/biapy/), helpers under [`ipynb/view_augments/`](ipynb/view_augments/)

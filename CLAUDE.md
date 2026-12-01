@@ -62,6 +62,11 @@ submit from `/scratch/wmz2007/neuroinfo_fruitfly`, not from inside `sbatch/`.
 (`fisbe/sqf/1k_v1.1`, `swc2img_1k_v1`), simple_v1 and the `raw_normalized` arrays in completely/partly were
 deleted — regenerate them before resuming.
 
+**PPP still reads data through `fisbe/`.** Since 2026-12-01 `fisbe/` holds only relative symlinks into `datasets/`
+(see Data below); PPP code (`sbatch/ppp/`, `PatchPerPix-novabro/experiments/`, setup01 TOMLs) was deliberately
+not updated and keeps resolving `fisbe/<name>` through that shim. Before regenerating any PPP data, work through the
+PPP checklist at the end of `datasets/README.md` (resolver, fg-points naming, TOML paths), then delete `fisbe/`.
+
 **Forks as submodules.** `PatchPerPix-novabro/` → `NovaBro/PatchPerPix-novabro`, branch `fisbe`
 (`upstream` = Kainmueller-Lab/PatchPerPix), `nnssl-novabro/` → `NovaBro/nnssl-novabro`, branch `fisbe-mae`
 (`upstream` = MIC-DKFZ/nnssl; holds our `FISBeMAETrainer`), and `BiaPy-novabro/` → `NovaBro/BiaPy-novabro`, branch
@@ -94,7 +99,7 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
 
 ## FlyLight MCFO data (flylight-mcfo)
 
-The Himanshu / MCFO sets (`fisbe/himanshu*`, `fisbe/mcfo20x_*`) are selected, downloaded and converted by
+The Himanshu / MCFO sets (`datasets/flylight/himanshu*`, `datasets/flylight/mcfo20x_*`) are selected, downloaded and converted by
 **`flylight-mcfo/`**, a pip-installable package kept as a submodule (`NovaBro/flylight-mcfo`) so it can be
 shared on its own; its `README.md` is the config reference. One YAML config per set in
 `data_download_methods/configs/`; each stage (`select` → `download` → `convert`) writes a receipt to
@@ -113,7 +118,7 @@ launched via [`sbatch/biapy/biapy-py_sbatch_chain.sh`](sbatch/biapy/biapy-py_sba
 `biapy_work_folder/results/`. Data prep:
 
 ```bash
-python biapy_work_folder/biapy_prep_main.py -o fisbe/biapy-channel-scale-zarr ...
+python biapy_work_folder/biapy_prep_main.py -o datasets/derived/biapy-channel-scale-zarr ...
 ```
 
 Outputs under `metrics/biapy/...` and `biapy_work_folder/results/...` are consumed by the web viewer.
@@ -123,32 +128,50 @@ Outputs under `metrics/biapy/...` and `biapy_work_folder/results/...` are consum
 See `web/README.md`. Two processes:
 - `web/server/` — FastAPI; reads Zarr and serves slices/MIPs/downsampled volumes (it never ships
   full volumes to the browser). Run: `uvicorn main:app --reload --port 8000`. Configured via
-  `FISBE_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Datasets are discovered by
-  scanning `fisbe/<dataset>/{train,val,test}/*.zarr` (`services/sample_list.py`) at start and on the
-  sidebar **Refresh** button — no per-dataset registration in the web code. Zarr
+  `DATASETS_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Datasets are discovered by
+  scanning `datasets/{fisbe,synthetic,flylight}/<dataset>/{train,val,test}/*.zarr` (`services/sample_list.py`)
+  at start and on the sidebar **Refresh** button — no per-dataset registration in the web code. Zarr
   access logic is in `web/server/services/zarr_reader.py`; BiaPy overlay loading in
-  `services/biapy_loader.py` (shares helpers with `ipynb/scripts/biapy.py`).
+  `services/biapy_loader.py`, which imports `ipynb/scripts/biapy.py` (owned by the web server, not the notebooks).
 - `web/client/` — Vite + React + TS. `npm install` then `npm run dev` (port 5173). The 3D viewer is
   `web/client/src/components/VolumeViewer3D.tsx`.
 
 ## Data
 
-FISBe data lives under `fisbe/` (**gitignored** — download via the `nohup curl … zenodo …` recipe in
-`README.md`). Volumes are **Zarr, CZYX layout**, split into `train/`/`val/`/`test/` under
-`fisbe/completely/` (and `fisbe/partly/`). PatchPerPix prep adds arrays
+All data lives under `datasets/` (**gitignored** except the catalog `datasets/README.md`, which holds the
+conventions and one table per dataset). Layout: `datasets/<category>/<name>/{train,val,test}/*.zarr`, category
+`fisbe` (FISBe real + GT), `synthetic` (generated + GT) or `flylight` (FlyLight MCFO, no GT); rebuildable
+tool-formatted copies (`nnUNet_*`, `nnssl_*`, `biapy-*`, `fg_points`) go in `datasets/derived/`. Dataset names are
+unique across categories and code refers to them by bare name: in bash, `source sbatch/datasets.sh;
+dataset_dir <name>`. A SquashFS-packed dataset keeps its parts in `<name>/sqf/` and lists them in
+`<name>/source_sqf.txt`. Keep symlinks inside a dataset relative. Never write new data under `fisbe/` (compat shim
+for PPP only, see PatchPerPix above).
+
+FISBe itself: download via the `nohup curl … zenodo …` recipe in `README.md`. Volumes are **Zarr, CZYX layout**,
+split into `train/`/`val/`/`test/` under `datasets/fisbe/completely/` (and `datasets/fisbe/partly/`). PatchPerPix prep adds arrays
 (`raw_normalized`, `gt_instances_rm_5`, `gt_numinst`, `gt_fg_rm_5`) into each `.zarr`.
-The split manifest is `fisbe/sample_list_per_split.txt` (mirrored under
+The split manifest is `datasets/fisbe/sample_list_per_split.txt` (mirrored under
 `evaluate-instance-segmentation/assets/`). A small committed sample lives at
 `JRC_SS05008-20160318_24_B2_crop.zarr/`.
 
+## Tests
+
+`tests/` is the repo-level pytest suite, one subdir per component (`synthetic/`, `datasets/`, `web_server/`,
+`nnunet/`, `biapy/`, `nnssl/`, `ppp/`); `tests/README.md` covers layout, fixtures and markers (`gpu`, `data`, `slow`).
+CPU tests run on the host: `/scratch/wmz2007/miniforge3/envs/basic/bin/python -m pytest` from the repo root.
+For an overlay env or a GPU node, use `ENV=<overlay> TESTS=tests/<dir> sbatch sbatch/tests/pytest_sbatch.sh`.
+When changing code a subdir covers, run that subdir; add tests there for new pure helpers.
+
 ## Conventions & gotchas
 
-- **`PatchPerPix-novabro/experiments/ppp_experiments/`, `env/`, `fisbe/`, `downloads/`, and `web` build/venv
-  dirs are gitignored.** Don't add generated experiment output, overlays, or datasets to git.
+- **`PatchPerPix-novabro/experiments/ppp_experiments/`, `env/`, `datasets/` (except its README), `fisbe/`,
+  `downloads/`, and `web` build/venv dirs are gitignored.** Don't add generated experiment output, overlays, or datasets to git.
 - Long-running jobs are commonly launched with `nohup … > <name>.txt 2>&1 &` and their logs
   (`running.txt`, `nohup.out`, `evaluate.txt`, `job.txt`) tracked manually — these are scratch logs,
   not source.
-- Notebooks in `ipynb/` are exploratory (FISBe EDA, split EDA, GPU-util analysis from
-  `gpu_usage_log.csv`); reusable notebook code is factored into `ipynb/scripts/`.
+- Notebooks in `ipynb/` are exploratory and grouped by topic (`eda/`, `biapy/`, `ppp/`, `hpc/`); the
+  index with per-notebook status (runnable / partial / record-only) is `ipynb/README.md`. Reusable
+  notebook code lives in `ipynb/view_augments/`. Each notebook's first cell finds the repo root and
+  `chdir`s there, so data paths are repo-relative. Don't clear outputs of record-only notebooks (their inputs are archived).
 - `CLAUDE_SETUP_GUIDE.md` documents the author's preferred Claude Code workflow (CLAUDE.md hierarchy,
   memory system, container-first rules) — a process doc, not part of the pipeline.
