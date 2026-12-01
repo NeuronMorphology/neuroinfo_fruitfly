@@ -23,14 +23,24 @@
 #   fold_0/validation_best/<case>.npz    (checkpoint_best, via --val --val_best --npz)
 # and restores fold_0/validation/ to the checkpoint_final version.
 #
+# Multi-GPU: request more GPUs (e.g. sbatch --gres=gpu:2 --cpus-per-task=48) and the training run uses nnU-Net
+# single-node DDP (-num_gpus = allocated GPUs; the plan's batch is split across GPUs, so batch 2 -> 1 per GPU).
+# A run can switch GPU count between chained jobs: --c resumes a 1-GPU checkpoint under DDP and vice versa.
+# The post-training --val exports always run as one process.
+#
 # Submit from repo root:  sbatch sbatch/nnunet/nnunet_train_sbatch.sh
-# Env overrides: NPROC_DA (24), TRAINER, PLANS, FOLD, nnUNet_compile (unset = on).
+# Env overrides: NUM_GPUS (allocated GPUs), NPROC_DA (DA workers PER GPU; default min(24, cpus/GPUs - 2)),
+#                TRAINER, PLANS, FOLD, nnUNet_compile (unset = on).
 
 set -euo pipefail
 REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
 cd "${REPO_ROOT}"
 source sbatch/nnunet/nnunet_common.sh
-export nnUNet_n_proc_DA="${NPROC_DA:-24}"
+NUM_GPUS="${NUM_GPUS:-${SLURM_GPUS_ON_NODE:-1}}"
+_da=$(( ${SLURM_CPUS_PER_TASK:-32} / NUM_GPUS - 2 ))
+(( _da > 24 )) && _da=24
+(( _da < 1 )) && _da=1
+export nnUNet_n_proc_DA="${NPROC_DA:-${_da}}"   # nnU-Net reads this per GPU (per DDP rank)
 
 TRAIN_CMD="nnUNetv2_train ${DATASET_ID} ${CONFIG} ${FOLD} -p ${PLANS} -tr ${TRAINER}"
 
@@ -44,10 +54,13 @@ stage_preprocessed
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
 if ! ckpt_file final >/dev/null; then
-  echo "=== train (--c) $(date) nnUNet_n_proc_DA=${nnUNet_n_proc_DA} ==="
+  echo "=== train (--c) $(date) num_gpus=${NUM_GPUS} nnUNet_n_proc_DA=${nnUNet_n_proc_DA} (per GPU) ==="
   # --c: resume from checkpoint_latest if present (starts fresh with a warning otherwise).
   # --npz: the final validation also writes per-case probabilities (needed for instance decoding).
-  nnunet_exec "${TRAIN_CMD} --npz --c"
+  # DDP + batch 1/GPU + deep supervision + compile can crash in the in-process final validation (nnU-Net's own
+  # warning: rerun --val). A non-zero exit is therefore tolerated here; the checkpoint_final check below still fails
+  # a real training crash, and the --val step below redoes a missing validation.
+  nnunet_exec "${TRAIN_CMD} -num_gpus ${NUM_GPUS} --npz --c" || echo "WARNING: training process exited non-zero"
 fi
 
 ckpt_file final >/dev/null || { echo "Error: no checkpoint_final.{safetensors,pth} after training" >&2; exit 1; }
