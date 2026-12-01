@@ -1,0 +1,26 @@
+# Himanshu 2k set: the first 2000 Adult lines of the eLife 98405 table with a 3-colour 20x MCFO image,
+# brain / VNC balanced (md_guides/dataset/himanshu.md section 7). Built 2026-11-22 by the old scripts;
+# the pinned picks are data_download_methods/himanshu_2k_lines.tsv.
+name: himanshu_20x_2k
+receipts_dir: data_download_methods/receipts
+select:
+  source: elife
+  objective: 20x
+  area: any
+  balance_area: true
+  sex: any
+  alignment: unaligned
+  min_signal_channels: 3
+  max_lines: 2000
+  parallel: 32
+download:
+  dir: downloads
+  parallel: 4
+convert:
+  out: fisbe/himanshu_20x_2k/test
+  format: zarr
+  bits: 8                                   # uint8 min(raw >> 4, 255)
+  normalize: {method: clip, clipmax: 1500}
+  voxel_size_um: native
+  chunks: [128, 512, 512]                   # the layout after the 2026-11-29 rechunk
+  workers: 12

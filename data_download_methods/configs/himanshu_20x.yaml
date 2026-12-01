@@ -1,0 +1,22 @@
+# Himanshu 20x test set: 20 split lines in a 2x2 sex x area design, one fly per line pinned by slide_code
+# (rules and line table: md_guides/dataset/himanshu.md sections 3-4). Built 2026-11-17 by the old scripts.
+# Run from the repo root, e.g.  flylight-mcfo select data_download_methods/configs/himanshu_20x.yaml
+name: himanshu_20x
+receipts_dir: data_download_methods/receipts
+select:
+  source: file
+  lines_file: data_download_methods/himanshu_lines.tsv   # ss sex area slide_code
+  objective: 20x
+  alignment: unaligned
+  min_signal_channels: 3
+  parallel: 8
+download:
+  dir: downloads
+convert:
+  out: fisbe/himanshu_20x/test
+  format: zarr
+  bits: 12                                  # raw uint16, as built
+  normalize: {method: clip, clipmax: 1500}  # volumes/raw_normalized float16, what PatchPerPix reads
+  voxel_size_um: native
+  chunks: [64, 64, 64]
+  workers: 4

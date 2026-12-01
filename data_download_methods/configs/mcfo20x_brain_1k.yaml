@@ -1,0 +1,23 @@
+# 1000 brain images of split lines outside the eLife 98405 table and outside the VNC set
+# (md_guides/dataset/himanshu.md section 8).
+name: mcfo20x_brain_1k
+receipts_dir: data_download_methods/receipts
+select:
+  source: file
+  lines_file: data_download_methods/mcfo_noncsv_candidates.tsv
+  exclude: [downloads/mcfo_manifest_20x_vnc_1k.tsv]   # the VNC set's picks (old-style manifest)
+  objective: 20x
+  area: brain
+  alignment: unaligned
+  min_signal_channels: 3
+  max_lines: 1000
+  parallel: 32
+download:
+  dir: downloads
+convert:
+  out: fisbe/mcfo20x_brain_1k/test
+  format: zarr
+  bits: 8
+  normalize: {method: clip, clipmax: 1500}
+  chunks: [128, 256, 256]
+  workers: 12

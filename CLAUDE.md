@@ -28,7 +28,8 @@ This is the single most important convention in the repo.
 
 - CUDA image: `/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif`
 - Overlays live in `env/` (gitignored): `ppp.ext3` (conda env `ppp`), `BiaPy_env.ext3`
-  (conda env `BiaPy_env`), `webdev.ext3`, plus generic `overlay-15GB-500K.ext3`.
+  (conda env `BiaPy_env`), `webdev.ext3`, `mcfo.ext3` (conda env `mcfo`, CPU-only, flylight-mcfo),
+  plus generic `overlay-15GB-500K.ext3`.
 - Activation pattern inside every container: `source /ext3/env.sh; conda activate <env>`.
 
 Canonical launch (from `sbatch/ppp/ppp_sbatch.sh`):
@@ -88,6 +89,19 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
   `python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py --fisbe-root fisbe --opening-radius 1`
 - The learning side (PyTorch + gunpowder, in `experiments/`) and the assembly side (CUDA graph
   algorithm, in `PatchPerPix-novabro/PatchPerPix/vote_instances/`) communicate **only through Zarr files on disk**.
+
+## FlyLight MCFO data (flylight-mcfo)
+
+The Himanshu / MCFO sets (`fisbe/himanshu*`, `fisbe/mcfo20x_*`) are selected, downloaded and converted by
+**`flylight-mcfo/`**, a pip-installable package kept as a submodule (`NovaBro/flylight-mcfo`) so it can be
+shared on its own; its `README.md` is the config reference. One YAML config per set in
+`data_download_methods/configs/`; each stage (`select` → `download` → `convert`) writes a receipt to
+`data_download_methods/receipts/{choosing,downloaded,converted}/`. Run it through
+`sbatch/data/flylight_mcfo_sbatch.sh` (`CONFIG=… STAGE=…`) inside `env/mcfo.ext3`; build that overlay with
+`sbatch/env/mcfo_env_create_sbatch.sh` and add packages with `sbatch/env/mcfo_env_pip_sbatch.sh` (both set
+`PYTHONNOUSERSITE=1`, else pip under `--fakeroot` counts the host `~/.local` packages as installed).
+Line lists: `data_download_methods/cell_split/` (eLife 98405 table, HG hits CSV) and the pinned `*.tsv` lists.
+Dataset record: `md_guides/dataset/himanshu.md`.
 
 ## BiaPy
 

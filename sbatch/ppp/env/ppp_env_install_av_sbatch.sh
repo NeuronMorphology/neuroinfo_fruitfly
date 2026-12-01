@@ -10,7 +10,9 @@
 # No --gres=gpu
 
 # One-writer install of PyAV (av) into env/ppp.ext3 (conda env ppp).
-# Required by data_download_methods/prepare_himanshu_for_ppp.py (.h5j decode).
+# Was required by the old data_download_methods/prepare_himanshu_for_ppp.py (.h5j decode). The h5j
+# pipeline now runs in env/mcfo.ext3 (flylight-mcfo submodule), so this is only needed if ppp-env code
+# imports flylight_mcfo.h5j.
 #
 # IMPORTANT: Do NOT mount this overlay from any other job while this runs
 # (no PPP train/predict/label). Check: squeue -u "$USER"
@@ -61,4 +63,3 @@ singularity exec --fakeroot \
     echo "install done"
   '
 
-echo "Next: sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh"

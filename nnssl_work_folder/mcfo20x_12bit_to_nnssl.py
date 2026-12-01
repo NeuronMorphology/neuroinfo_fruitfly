@@ -28,8 +28,8 @@ import numpy as np
 import SimpleITK as sitk
 import zarr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_download_methods"))
-from prepare_himanshu_for_ppp import read_h5j  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "flylight-mcfo" / "src"))
+from flylight_mcfo.h5j import read_h5j  # noqa: E402
 
 from nnssl.data.raw_dataset import AssociatedMasks, Collection, Dataset, Image, Session, Subject  # noqa: E402
 

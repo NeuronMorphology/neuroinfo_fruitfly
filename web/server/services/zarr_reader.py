@@ -35,7 +35,7 @@ GT_KEY = "volumes/gt_instances"
 
 # Default voxel size [vx, vy, vz] µm (X, Y, Z) when zarr root attrs lack
 # ``voxel_size_um``. FISBe / synth are 0.44 µm isotropic; Gen1 MCFO (himanshu)
-# defaults match read_h5j when the h5j attr is missing.
+# defaults match flylight_mcfo.h5j.read_h5j when the h5j attr is missing.
 _DEFAULT_VOXEL_SIZE_UM: dict[str, tuple[float, float, float]] = {
     "completely": (0.44, 0.44, 0.44),
     "partly": (0.44, 0.44, 0.44),
@@ -161,8 +161,9 @@ def resolve_magnification(zarr_path: Path, dataset: str, attrs: dict) -> str | N
     """Objective such as ``"20x"`` / ``"63x, resampled"``, ``"synthetic"``, or None if unknown.
 
     Order: root attr ``objective``, then ``-<N>x-`` in ``source_s3_key`` or the zarr name (FlyLight
-    file names), then the per-dataset default. ``, resampled`` marks zarrs written by
-    ``resample_himanshu_zarr.py`` (root attr ``resampled_from``).
+    file names), then the per-dataset default. ``, resampled`` marks resampled zarrs (root attr
+    ``resampled_from``, written by ``flylight-mcfo convert`` with ``voxel_size_um`` set and by the
+    old ``resample_himanshu_zarr.py``).
     """
     objective = attrs.get("objective")
     if not objective:

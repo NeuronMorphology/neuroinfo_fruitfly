@@ -1,6 +1,6 @@
 # Himanshu dataset (split-line MCFO, no GT)
 
-Last updated 2026-11-20.
+Last updated 2026-12-01.
 
 A test-only set for PatchPerPix inference: MCFO images of 20 Janelia split-GAL4 lines,
 taken from each line's **own** MCFO samples on the public FlyLight S3 bucket
@@ -9,20 +9,24 @@ taken from each line's **own** MCFO samples on the public FlyLight S3 bucket
 [`md_guides/ppp/ppp_new_dataset_inference.md`](../ppp/ppp_new_dataset_inference.md); this page
 records what the dataset is and how it was built.
 
+Since 2026-12-01 every set here is built with **`flylight-mcfo`** (submodule `flylight-mcfo/`, one YAML
+config per set in `data_download_methods/configs/`, receipts in `data_download_methods/receipts/`; see §4).
+
 ---
 
 ## 1. Datasets on disk
 
 | Name | Path | Source images | Voxel size (x × y × z µm) | Lines | Used by |
 |---|---|---|---|---|---|
-| **`himanshu_20x_2k`** | `fisbe/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 1.23M files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), 128³ chunks | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
+| **`himanshu_20x_2k`** | `fisbe/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 90k files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), chunks (1, ≤128, 512, 512) | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
 | `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `fisbe/<name>/test` (1000 zarrs each; VNC 265 GB / 165k files, brain 352 GB / 150k files) | as `himanshu_20x_2k`, chunks (1,128,256,256) | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
 | **`himanshu_20x`** (current) | `fisbe/himanshu_20x/test` (20 zarrs, 7.0 GB) | 20x unaligned h5j, native grid | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
 | `himanshu` | `fisbe/himanshu/test` (46 GB) | 63x unaligned h5j, native grid | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
-| `himanshu_r044` | `fisbe/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (`resample_himanshu_zarr.py`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
+| `himanshu_r044` | `fisbe/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (old `resample_himanshu_zarr.py`; now `convert.voxel_size_um: 0.44`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
 
-Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests are in
-`downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).
+Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests of the builds before
+2026-12-01 are in `downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).
+Builds with `flylight-mcfo` write receipts to `data_download_methods/receipts/{choosing,downloaded,converted}/`.
 All three names are in `KNOWN_DATASETS` (`PatchPerPix-novabro/experiments/run_ppp.py`) and have a data
 overlay `configs/data/datasets_test_<name>.toml`. The web viewer lists every set here
 on its own (disk scan; press **Refresh** in the sidebar after a build).
@@ -38,9 +42,9 @@ f_brain cell would change too.
 | Item | Value |
 |---|---|
 | Path | `fisbe/<name>/test/<stem>.zarr`, `<stem>` = h5j name minus `_stack.h5j` (e.g. `SS02195-20160603_20_E3-f-20x-brain-Split_GAL4-unaligned`) |
-| `volumes/raw` | uint16, CZYX, exactly 3 channels (the 3 MCFO signal channels; the reference channel is dropped), chunks (1, 64, 64, 64), Blosc zstd. **`himanshu_20x_2k`:** uint8 `min(raw >> 4, 255)` (root attr `raw_u8_shift = 4`), chunks (1, 128, 128, 128) |
+| `volumes/raw` | uint16, CZYX, exactly 3 channels (the 3 MCFO signal channels; the reference channel is dropped), chunks (1, 64, 64, 64), Blosc zstd. **`himanshu_20x_2k`:** uint8 `min(raw >> 4, 255)` (root attr `raw_u8_shift = 4`), chunks (1, 128, 128, 128) at build, rechunked in place to (1, ≤128, 512, 512) on 2026-11-29 (`data_download_methods/rechunk_zarr.py`, job 25099768: 1,227,280 → 90,080 files) |
 | `volumes/raw_normalized` | float16, `clip(raw, 0, 1500) / 1500` (lossless for the 1500 levels), always from the 12-bit data (also for the uint8-raw set) |
-| Root attrs | `voxel_size_um` [vx, vy, vz] (from the h5j `voxel_size` attr), `publishing_name`, `image_id`, `release`, `slide_code`, `objective`, `area`, `stack`, `source_s3_key`, `voxel_size_source`, `alignment_space` |
+| Root attrs | `voxel_size_um` [vx, vy, vz] (from the h5j `voxel_size` attr), `publishing_name`, `image_id`, `release`, `slide_code`, `objective`, `area`, `stack`, `source_s3_key`, `voxel_size_source`, `alignment_space`. `flylight-mcfo` adds `sex`, `bits`, `raw_value_max`, `normalization` (method + parameters) and, when it resamples, `source_voxel_size_um`, `effective_voxel_size_um`, `source_shape`, `resampled_from`, `resample_method` |
 
 There is no resampling: each volume keeps the shape of its unaligned stack
 (20x: 1024 × 1024 × 112–153 slices).
@@ -107,33 +111,61 @@ The 20 h5j stacks total 486.6 MB.
 
 ## 4. Build
 
-The list lives in [`data_download_methods/himanshu_lines.tsv`](../../data_download_methods/himanshu_lines.tsv).
-Its columns are `ss sex area slide_code`; a blank column means any.
-One CPU job ([`sbatch/ppp/prep/himanshu/himanshu_sbatch.sh`](../../sbatch/ppp/prep/himanshu/himanshu_sbatch.sh),
-`cs`, 4 CPU, 64 GB) builds the set in two steps:
+Every set is built with **`flylight-mcfo`** (submodule `flylight-mcfo/`, a pip-installable package; the
+full config reference is [`flylight-mcfo/README.md`](../../flylight-mcfo/README.md)). It replaced
+`download_mcfo.py`, `prepare_himanshu_for_ppp.py`, `resample_himanshu_zarr.py` and their sbatch scripts on
+2026-12-01 (they are in git history).
 
-1. [`download_mcfo.py`](../../data_download_methods/download_mcfo.py) runs on the host
-   (python3 + aws CLI). It lists the 54 releases, syncs `*metadata.json` of every release folder
-   holding a line, and selects per rules 2–4. It writes `downloads/mcfo_manifest_<objective>.tsv`
-   and downloads the stacks to `downloads/<release>/<SS>/`, keeping files already on disk with the
-   same size.
-2. [`prepare_himanshu_for_ppp.py`](../../data_download_methods/prepare_himanshu_for_ppp.py) runs in
-   the `ppp` container and needs PyAV (`sbatch/ppp/env/ppp_env_install_av_sbatch.sh`, once). It
-   converts every `selected` row to a zarr (§2) and writes `manifest.csv`.
+One YAML config per set, in `data_download_methods/configs/`: `himanshu_20x.yaml`, `himanshu_20x_2k.yaml`,
+`mcfo20x_vnc_1k.yaml`, `mcfo20x_brain_1k.yaml`, plus `hg_hits_20x.yaml` (the HG hits list, an example).
+This set's line list is [`data_download_methods/himanshu_lines.tsv`](../../data_download_methods/himanshu_lines.tsv)
+(columns `ss sex area slide_code`; a blank column means any). A run has three stages, and each writes a
+receipt `data_download_methods/receipts/<stage>/<name>_<timestamp>.{tsv,yaml}` (the YAML holds the full
+config, the counts and the tool version):
+
+| Stage | What it does | Receipt (`<stage>/`) |
+|---|---|---|
+| `select` | Lists the 54 releases, copies the metadata of every release folder that holds a candidate line to `downloads/<release>/<SS>/`, and picks per rules 2–4 | `choosing/`: one row per line: status, reason, image, S3 key, bytes |
+| `download` | Fetches the picked stacks to `downloads/<release>/<SS>/`; files already there with the same size are kept | `downloaded/`: line, file count, bytes, local path |
+| `convert` | Decodes each h5j (PyAV), drops the reference channel and writes the zarr (§2) | `converted/`: volume, shape, voxel size, files, bytes, status |
+
+It runs in `env/mcfo.ext3` (conda env `mcfo`, built by `sbatch/env/mcfo_env_create_sbatch.sh`) through
+`sbatch/data/flylight_mcfo_sbatch.sh` (CPU partition `cs`, 8 CPU, 64 GB):
 
 ```bash
-DRY_RUN=1 sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh   # manifest only: picks + sizes
-LIMIT=1   sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh   # smoke: 1 volume
-CLEAN=1   sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh   # wipe fisbe/himanshu_20x/test, rebuild all
-OBJECTIVE=63x NAME=himanshu CLEAN=1 sbatch ...                 # 63x set at native 0.19 µm
+C=data_download_methods/configs/himanshu_20x.yaml
+CONFIG=$C STAGE=select   sbatch sbatch/data/flylight_mcfo_sbatch.sh    # picks only (choosing receipt)
+CONFIG=$C STAGE=download sbatch sbatch/data/flylight_mcfo_sbatch.sh
+CONFIG=$C STAGE=convert  sbatch sbatch/data/flylight_mcfo_sbatch.sh
+CONFIG=$C STAGE=all SET="select.max_lines=1 convert.out=/tmp/x" sbatch ...   # smoke test: one line end to end
+CONFIG=$C STAGE=select SET="select.offline=true" sbatch ...                   # re-select from the cached metadata
 ```
 
-Other variables: `STACK` (`unaligned` | `gendered` | `unisex`), `STAGE` (`all` | `download` | `prep`),
-`OVERWRITE`, `RAW_DTYPE`, `CLIPMAX`. `download_mcfo.py --min-signal-channels 3` (default) rejects
-1-colour images. Variable table: [`md_guides/ppp/ppp_prep.md`](../ppp/ppp_prep.md).
+Settings the old scripts did not have:
+- `select.source`: `elife`, `hg_hits`, `s3_all` or `file`.
+- `select.alignment`: `unaligned`, `gendered` or `unisex`.
+- `convert.format`: `zarr`, `tiff` or `nifti`.
+- `convert.bits`: 8, 12 or 16.
+- `convert.normalize`: `clip`, `percentile` or `minmax`.
+- `convert.voxel_size_um`: resampling, e.g. 0.44 for the FISBe grid.
 
-**Runtime (2026-11-17, job 23536277, 23 min):** about 7 min for the S3 metadata scan + download,
-then about 45–60 s per volume to convert, one at a time.
+`select.require_voxel_size` (on by default) skips images whose metadata has no voxel size. §7 had to fix that by hand.
+
+**Runtime with the old scripts (2026-11-17, job 23536277, 23 min):** about 7 min for the S3 metadata scan +
+download, then about 45–60 s per volume to convert, one at a time (`convert.workers` runs several at once).
+
+**Checks of `flylight-mcfo` against the old builds (2026-12-01, test jobs 25333564 / 25334022):**
+- **Selection**, offline from the cached metadata:
+  - `himanshu_20x.yaml` gives the same 20 images as `downloads/mcfo_manifest_20x.tsv`.
+  - `himanshu_20x_2k.yaml` gives the same 2000 lines and images as `downloads/mcfo_manifest_20x_2k.tsv`, except one line. SS22315 is selected with image 8639854 (Nern et al 2024, slide `20160909_20_D1`, has a voxel size), so SS03805 drops to `over_limit`. The hand edit had dropped the whole line SS22315, because its first image (8639856, Nern et al 2023) has no voxel size.
+  - The other three lines without a voxel size (SS02943, MB583B, SS04924) come out as `no_voxel_size`, as in the hand edit.
+  - Brain / VNC is 1268 / 732, as built.
+- **Convert**: `volumes/raw`, `volumes/raw_normalized` and `voxel_size_um` are bit-identical to the built zarrs for:
+  - 2 `himanshu_20x` volumes (12-bit);
+  - 2 `himanshu_20x_2k` volumes (8-bit, chunks (1, ≤128, 512, 512));
+  - SS31997 at 63x resampled to 0.44 µm, against `himanshu_r044` (including `effective_voxel_size_um`).
+- **End to end** (online scan, metadata, download): per-channel TIFF + JSON spacing, the ImageJ hyperstack and NIfTI all hold the same voxels as the 12-bit zarr; the percentile normalization matches numpy's `inverted_cdf` percentiles.
+- **`hg_hits_20x.yaml`** (offline): of the 295 lines, 214 have a 3-colour 20x image (107 brain / 107 VNC, 59 f / 155 m), 79 have no merged MCFO sample and 2 have no 3-colour 20x image.
 
 **Checks done at the 2026-11-17 rewrite** (replaced `s3_download_fast.sh` and its sbatch jobs):
 - `download_mcfo.py --objective 63x` reproduced the old 63x manifest exactly (20/20 rows, all
@@ -154,7 +186,7 @@ then about 45–60 s per volume to convert, one at a time.
   It drops foreground components under 200 voxels from the mask before patch voting.
 - **Scale:** checkpoints are trained on FISBe at 0.44 µm isotropic. Native 20x is about 1.2×
   coarser in XY and about 2.3× coarser in Z, and SS47398 is 0.59 µm in XY. Volumes are fed at the
-  native grid; resampling (`resample_himanshu_sbatch.sh` with `SRC`/`DST`) is optional.
+  native grid; resampling (`convert.voxel_size_um: 0.44` in a flylight-mcfo config) is optional.
 - **Size:** about 2.7 Gvox per channel over 20 volumes (2614 slices of 1024²), similar to `himanshu_r044`.
 - **Cleanup:** strip `pred_affs` by hand afterwards (`strip_pred_affs.py --arrays volumes/pred_affs`).
   Auto-strip only runs after evaluate.
@@ -200,32 +232,31 @@ The pool is 2019 qualifying lines (956 no MCFO, 85 no 3-colour 20x), so nearly t
 imaged at different zooms (0.46 and 0.52 µm), so the merged grid is unknown. They were marked
 `no_voxel_size` in the manifest and the next 4 qualifying lines (SS03175, SS03640, SS03730, SS03805, all
 brain) were promoted from `over_limit`. The unedited manifest is `downloads/mcfo_manifest_20x_2k_orig.tsv`.
+`flylight-mcfo` makes this skip itself (`select.require_voxel_size`, status `no_voxel_size`).
 The first 2000 lines include the 20 lines of §3, possibly a different fly (slide code not pinned).
 
 **Arrays:** `volumes/raw` is uint8 `min(raw >> 4, 255)`: the 12-bit range kept, 16-count steps,
 and most background (raw < 16) becomes 0. `raw_normalized` is float16 as in §2, which is what PPP reads.
 Chunks are (1, 128, 128, 128) to keep the file count down: 773 files for a volume with Z > 128 (2 Z-chunks × 8 × 8 × 3
-channels × 2 arrays + metadata), 389 for Z ≤ 128, vs about 5,000 at 64³.
+channels × 2 arrays + metadata), 389 for Z ≤ 128, vs about 5,000 at 64³. On 2026-11-29 the set was rechunked
+in place to (1, ≤128, 512, 512) (`data_download_methods/rechunk_zarr.py`, job 25099768, values verified):
+1,227,280 → 90,080 files (55 per volume with Z > 128, 31 for Z ≤ 128). `himanshu_20x_2k.yaml` writes that layout directly.
 
 **Files:** `data_download_methods/himanshu_2k_candidates.tsv` (all 3060 Adult lines, `ss` only),
 `himanshu_2k_lines.tsv` (the 2000 picks pinned with sex/area/slide_code, for the record),
 `downloads/mcfo_manifest_20x_2k.tsv` (picks + `over_limit` rows = the rest of the qualifying pool).
 
-**Build:**
+**Build** (config `data_download_methods/configs/himanshu_20x_2k.yaml`):
 ```bash
-# 1. online dry run over all 3060 lines (7062 release folders, ~5 h): fetches metadata + manifest
-DRY_RUN=1 LINES=data_download_methods/himanshu_2k_candidates.tsv MAX_SELECTED=2000 PARALLEL=16 \
-  MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
-  sbatch --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
-# 1b. re-select from the cached metadata (OFFLINE lists only candidate folders on S3; minutes, not hours)
-DRY_RUN=1 OFFLINE=1 BALANCE_AREA=1 LINES=data_download_methods/himanshu_2k_candidates.tsv MAX_SELECTED=2000 \
-  PARALLEL=32 MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
-  sbatch --cpus-per-task=16 --mem=32g --time=04:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
-# 2. download the manifest's picks (no rescan) + convert. Resumable: a rerun skips finished zarrs;
-#    an interrupted one is left as *.zarr.partial and rebuilt.
-FROM_MANIFEST=1 MANIFEST=downloads/mcfo_manifest_20x_2k.tsv NAME=himanshu_20x_2k \
-  CHUNK=128 RAW_U8_SHIFT=4 WORKERS=12 \
-  sbatch --cpus-per-task=16 --mem=96g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+C=data_download_methods/configs/himanshu_20x_2k.yaml
+# 1. online scan of all 3060 Adult lines (7062 release folders, ~5 h in 2026-11) -> choosing receipt
+CONFIG=$C STAGE=select sbatch --cpus-per-task=16 --mem=32g sbatch/data/flylight_mcfo_sbatch.sh
+# 1b. re-select from the cached metadata (lists only the candidate folders on S3; minutes)
+CONFIG=$C STAGE=select SET="select.offline=true" sbatch --cpus-per-task=16 --mem=32g sbatch/data/flylight_mcfo_sbatch.sh
+# 2. download the picks of the newest choosing receipt; 3. convert. Both resume: finished files are kept,
+#    an interrupted zarr is left as *.zarr.partial and rebuilt.
+CONFIG=$C STAGE=download sbatch sbatch/data/flylight_mcfo_sbatch.sh
+CONFIG=$C STAGE=convert  sbatch --cpus-per-task=16 --mem=96g sbatch/data/flylight_mcfo_sbatch.sh
 ```
 
 **Built** 2026-11-22 (job 24103438, 8 h 06 min: ~5 h downloading at 4 streams, then converting): 2000 ok,
@@ -256,20 +287,14 @@ images are scarcer), the brain set from the candidates minus the 1000 VNC lines.
 (197 files for a volume with Z > 128, 101 for Z ≤ 128; tested 2026-11-22 on SS00090: 212 MB vs 207 MB at 128³)
 to save file quota; the 2k set keeps 128³.
 
-**Build:**
+**Build** (configs `data_download_methods/configs/mcfo20x_{vnc,brain}_1k.yaml`). The brain config drops the VNC
+set's lines with `select.exclude: [downloads/mcfo_manifest_20x_vnc_1k.tsv]` (the 2026-11-22 picks); after a fresh
+VNC selection, point it at that run's choosing receipt instead.
 ```bash
-# 1. online dry run (fetches metadata for all 9843 lines) + VNC picks
-DRY_RUN=1 AREA=vnc LINES=data_download_methods/mcfo_noncsv_candidates.tsv MAX_SELECTED=1000 PARALLEL=32 \
-  MANIFEST=downloads/mcfo_manifest_20x_vnc_1k.tsv NAME=mcfo20x_vnc_1k \
-  sbatch --cpus-per-task=16 --mem=32g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
-# 2. brain picks, offline, from the candidates minus the VNC lines (downloads/mcfo_noncsv_brain_candidates.tsv)
-DRY_RUN=1 OFFLINE=1 AREA=brain LINES=downloads/mcfo_noncsv_brain_candidates.tsv MAX_SELECTED=1000 PARALLEL=32 \
-  MANIFEST=downloads/mcfo_manifest_20x_brain_1k.tsv NAME=mcfo20x_brain_1k \
-  sbatch --cpus-per-task=16 --mem=32g --time=04:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
-# 3. one build per set
-FROM_MANIFEST=1 MANIFEST=downloads/mcfo_manifest_20x_vnc_1k.tsv NAME=mcfo20x_vnc_1k \
-  CHUNK=128,256,256 RAW_U8_SHIFT=4 WORKERS=12 \
-  sbatch --cpus-per-task=16 --mem=96g --time=24:00:00 sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+for N in mcfo20x_vnc_1k mcfo20x_brain_1k; do
+  CONFIG=data_download_methods/configs/$N.yaml STAGE=all \
+    sbatch --cpus-per-task=16 --mem=96g sbatch/data/flylight_mcfo_sbatch.sh
+done
 ```
 
 **Selection results (2026-11-23):**
@@ -307,3 +332,5 @@ file quota). Data configs: `configs/data/datasets_test_mcfo20x_{vnc,brain}_1k.to
 | 2026-11-22 | Non-CSV sets `mcfo20x_vnc_1k` / `mcfo20x_brain_1k` (§8): `mcfo_noncsv_candidates.tsv`, sbatch `AREA`, `--chunk Z,Y,X`. |
 | 2026-11-22 | 2k set area-balanced: `download_mcfo.py --balance-area --offline --from-manifest --limit`; brain-first manifest kept as `_brainfirst`. |
 | 2026-11-22/23 | 2k set built (688 GB). Picks without `voxel_size` replaced in all three manifests. VNC (265 GB) and brain (352 GB) sets built. |
+| 2026-11-29 | 2k set rechunked in place to (1, ≤128, 512, 512) (`rechunk_zarr.py`, job 25099768): 1.23M → 90k files. |
+| 2026-12-01 | Pipeline replaced by the `flylight-mcfo` package (submodule `flylight-mcfo/`, env `env/mcfo.ext3`): YAML configs in `data_download_methods/configs/`, receipts in `data_download_methods/receipts/`; sources elife / hg_hits / s3_all / file, alignment, formats zarr / tiff / nifti, bits 8 / 12 / 16, normalization clip / percentile / minmax, resampling. Old scripts removed. `cell_split/` moved to `data_download_methods/cell_split/`. |

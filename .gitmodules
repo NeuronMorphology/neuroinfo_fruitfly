@@ -6,3 +6,7 @@
 	path = nnssl-novabro
 	url = https://github.com/NovaBro/nnssl-novabro.git
 	branch = fisbe-mae
+[submodule "flylight-mcfo"]
+	path = flylight-mcfo
+	url = https://github.com/NovaBro/flylight-mcfo.git
+	branch = main

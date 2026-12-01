@@ -1,0 +1,22 @@
+# Example: the HG hits list (295 lines), one 3-colour 20x unaligned image per line, any sex / area.
+name: hg_hits_20x
+receipts_dir: data_download_methods/receipts
+sources:
+  hg_hits: "data_download_methods/cell_split/Split omnibus screen_HG - hits_concat_df.csv"
+select:
+  source: hg_hits
+  objective: 20x
+  area: any
+  balance_area: true
+  alignment: unaligned
+  min_signal_channels: 3
+  parallel: 16
+download:
+  dir: downloads
+convert:
+  out: fisbe/hg_hits_20x/test
+  format: zarr
+  bits: 8
+  normalize: {method: clip, clipmax: 1500}
+  chunks: [128, 512, 512]
+  workers: 8

@@ -1,0 +1,23 @@
+# 1000 VNC images of split lines outside the eLife 98405 table (md_guides/dataset/himanshu.md section 8).
+# The candidate list is pinned: every SS line folder on S3 (2026-11-22) in no row of the table, shuffled.
+# A fresh equivalent would be: source: s3_all, exclude: [elife_all], line_pattern: '^SS', order: random, seed: 0
+name: mcfo20x_vnc_1k
+receipts_dir: data_download_methods/receipts
+select:
+  source: file
+  lines_file: data_download_methods/mcfo_noncsv_candidates.tsv
+  objective: 20x
+  area: vnc
+  alignment: unaligned
+  min_signal_channels: 3
+  max_lines: 1000
+  parallel: 32
+download:
+  dir: downloads
+convert:
+  out: fisbe/mcfo20x_vnc_1k/test
+  format: zarr
+  bits: 8
+  normalize: {method: clip, clipmax: 1500}
+  chunks: [128, 256, 256]
+  workers: 12

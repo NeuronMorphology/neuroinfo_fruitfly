@@ -167,14 +167,15 @@ volumes match biological shape (including Gen1 Z anisotropy).
 
 | Source | `voxel_size_um` `[vx, vy, vz]` |
 |--------|-------------------------------|
-| Zarr root attrs | Used when present (`synth_*` writes them; himanshu prep writes from h5j) |
+| Zarr root attrs | Used when present (`synth_*` writes them; `flylight-mcfo` writes them from the h5j) |
 | `completely` / `partly` / synth fallback | `[0.44, 0.44, 0.44]` |
 | `himanshu` fallback | `[0.461122, 0.461122, 0.7]` (Gen1 default) |
 
-Himanshu regenerate (wipe the output dir, then the first 10 stacks of the 63x set):
+Himanshu regenerate (the first 10 lines of the 20x set; other sets: `md_guides/dataset/himanshu.md` §4):
 
 ```bash
-OBJECTIVE=63x NAME=himanshu CLEAN=1 LIMIT=10 sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh
+CONFIG=data_download_methods/configs/himanshu_20x.yaml STAGE=all SET="select.max_lines=10" \
+  sbatch sbatch/data/flylight_mcfo_sbatch.sh
 ```
 
 The **3D Viewer** tab loads downsampled raw data from FISBe Zarr and, when available, overlays predicted instances (`volume=predicted`) from the selected prediction set. BiaPy sets are loaded via [`ipynb/scripts/biapy.py`](../ipynb/scripts/biapy.py); PatchPerPix sets via [`server/services/ppp_loader.py`](server/services/ppp_loader.py). A dispatcher ([`server/services/predictions.py`](server/services/predictions.py)) routes each request to the right loader by the set's `source`. Drag or use arrow keys to rotate the view.

@@ -49,36 +49,33 @@ List-mode infer expects:
 
 No `train/` / `val/`, FG CSVs, or stage tars are needed for inference-only.
 
-Himanshu writes this layout via
-[`data_download_methods/prepare_himanshu_for_ppp.py`](../../data_download_methods/prepare_himanshu_for_ppp.py)
-(sbatch: [`himanshu_sbatch.sh`](../../sbatch/ppp/prep/himanshu/himanshu_sbatch.sh)).
+Himanshu writes this layout with [`flylight-mcfo`](../../flylight-mcfo/README.md)
+(`convert.format: zarr` with `convert.normalize: {method: clip, clipmax: 1500}`).
 
 ---
 
 ## Prepare data (himanshu)
 
-One job downloads and converts
-([`himanshu_sbatch.sh`](../../sbatch/ppp/prep/himanshu/himanshu_sbatch.sh)):
+Built with the [`flylight-mcfo`](../../flylight-mcfo/README.md) package from one YAML config per set
+(`data_download_methods/configs/`), in `env/mcfo.ext3` through `sbatch/data/flylight_mcfo_sbatch.sh`.
+Details: [`md_guides/dataset/himanshu.md`](../dataset/himanshu.md) §4.
 
-1. [`download_mcfo.py`](../../data_download_methods/download_mcfo.py) (host, aws CLI) picks each
-   line's own MCFO `.h5j` from the FlyLight S3 bucket. Lines and per-line filters
-   (`ss sex area slide_code`) are in
+1. `select` picks each line's own MCFO `.h5j` from the FlyLight S3 bucket. Lines and per-line
+   filters (`ss sex area slide_code`) are in
    [`himanshu_lines.tsv`](../../data_download_methods/himanshu_lines.tsv); the slide codes pin
-   one fly per line with a 3-colour image at both 20x and 63x. It writes
-   `downloads/mcfo_manifest_<objective>.tsv`.
-2. `prepare_himanshu_for_ppp.py` (ppp container) converts every `selected` row to
-   `fisbe/<NAME>/test/*.zarr` at the **native voxel size** (no resampling).
+   one fly per line with a 3-colour image at both 20x and 63x. Receipt:
+   `data_download_methods/receipts/choosing/`.
+2. `download` fetches the picks to `downloads/<release>/<SS>/`.
+3. `convert` writes `fisbe/<name>/test/*.zarr` at the **native voxel size** unless
+   `convert.voxel_size_um` is set.
 
-Default: `OBJECTIVE=20x` → `fisbe/himanshu_20x/test` (0.52 × 0.52 × 1.0 µm; SS47398
-0.59 × 0.59 × 1.0 µm). Needs PyAV in the `ppp` overlay once:
-`sbatch sbatch/ppp/env/ppp_env_install_av_sbatch.sh`.
+`himanshu_20x.yaml` → `fisbe/himanshu_20x/test` (0.52 × 0.52 × 1.0 µm; SS47398 0.59 × 0.59 × 1.0 µm).
 
 ```bash
-DRY_RUN=1 sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh   # manifest only: picks + sizes
-LIMIT=1   sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh   # smoke (1 stack)
-sbatch sbatch/ppp/prep/himanshu/himanshu_sbatch.sh             # all 20 → fisbe/himanshu_20x/test
-OBJECTIVE=63x NAME=himanshu sbatch ...                         # the 63x set (fisbe/himanshu)
-CLEAN=1 sbatch ...                                             # wipe the output dir first
+C=data_download_methods/configs/himanshu_20x.yaml
+CONFIG=$C STAGE=select sbatch sbatch/data/flylight_mcfo_sbatch.sh                 # picks + sizes only
+CONFIG=$C STAGE=all SET="select.max_lines=1" sbatch sbatch/data/flylight_mcfo_sbatch.sh   # smoke (1 stack)
+CONFIG=$C STAGE=all sbatch sbatch/data/flylight_mcfo_sbatch.sh                    # all 20 -> fisbe/himanshu_20x/test
 ```
 
 **Generic new source:** produce the same zarr contract under
@@ -92,23 +89,13 @@ Himanshu 63x stacks are 0.19 × 0.19 × 0.38 µm, so neurites look ~2.3× thicke
 XY and the volumes are ~6× larger than needed. The 63x set was resampled before inference
 (20x is run at its native grid first):
 
-```bash
-sbatch sbatch/ppp/prep/himanshu/resample_himanshu_sbatch.sh      # LIMIT=1 for a smoke
-```
-
-[`resample_himanshu_zarr.py`](../../data_download_methods/resample_himanshu_zarr.py)
-reads `fisbe/himanshu/test/*.zarr` (read-only) and writes
-`fisbe/himanshu_r044/test/*.zarr`: per channel `skimage.transform.resize(order=1,
-anti_aliasing=True)`, then `write_zarr()` from the prep script (same chunks /
-clipmax / float16 `raw_normalized`). Root attrs: `voxel_size_um = [0.44]*3`,
-`effective_voxel_size_um`, `source_voxel_size_um`, `source_shape`, `resampled_from`.
-Existing outputs are skipped (delete a `.zarr` by hand to redo it).
-`himanshu_r044` is registered in `KNOWN_DATASETS`; its overlay is
-`datasets_test_himanshu_r044.toml` (no `max_test_samples`, all volumes).
-
-Note: `[evaluation] remove_small_components` (rm200 / rm1500) is a voxel count at
-the FISBe scale; it only carries over unchanged to data at 0.44 µm. A native 20x voxel
-(0.52 × 0.52 × 1.0 µm) is ~3.2× a FISBe voxel, so rm1500 there removes ~3× more volume.
+With flylight-mcfo, resampling is part of `convert`: a config with `select.objective: 63x`,
+`convert.out: fisbe/himanshu_r044/test` and `convert.voxel_size_um: 0.44`. Per channel,
+`skimage.transform.resize(order=1, anti_aliasing=True)` runs on the 12-bit data before the bit depth
+and normalization are applied. Root attrs: `voxel_size_um = [0.44]*3`, `effective_voxel_size_um`,
+`source_voxel_size_um`, `source_shape`, `resampled_from`. Existing outputs are skipped
+(`convert.overwrite: true` redoes them). `fisbe/himanshu_r044` itself was built on 2026-11-17 by the
+old `resample_himanshu_zarr.py` (same method, run on the native 63x zarrs).
 
 ---
 
