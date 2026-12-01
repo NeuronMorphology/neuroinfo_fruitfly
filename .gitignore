@@ -25,7 +25,6 @@ __pycache__
 **/probe_out/
 
 # Local vendor clones (own .git)
-BiaPy-novabro/
 Skeleton-Recall/
 vesselFM/
 nnUNet/

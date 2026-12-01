@@ -10,3 +10,7 @@
 	path = flylight-mcfo
 	url = https://github.com/NovaBro/flylight-mcfo.git
 	branch = main
+[submodule "BiaPy-novabro"]
+	path = BiaPy-novabro
+	url = https://github.com/NovaBro/BiaPy-novabro.git
+	branch = master

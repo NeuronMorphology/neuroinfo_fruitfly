@@ -63,11 +63,13 @@ submit from `/scratch/wmz2007/neuroinfo_fruitfly`, not from inside `sbatch/`.
 deleted — regenerate them before resuming.
 
 **Forks as submodules.** `PatchPerPix-novabro/` → `NovaBro/PatchPerPix-novabro`, branch `fisbe`
-(`upstream` = Kainmueller-Lab/PatchPerPix), and `nnssl-novabro/` → `NovaBro/nnssl-novabro`, branch `fisbe-mae`
-(`upstream` = MIC-DKFZ/nnssl; holds our `FISBeMAETrainer`). Fresh clone: `git submodule update --init`. To change
-fork code, commit and push inside the submodule first, then commit the updated gitlink (`git add PatchPerPix-novabro`)
-in this repo. `env/ppp.ext3` / `env/nnssl.ext3` install them editable from these folders
-(`sbatch/env/reinstall_editable_sbatch.sh` repoints them after a move).
+(`upstream` = Kainmueller-Lab/PatchPerPix), `nnssl-novabro/` → `NovaBro/nnssl-novabro`, branch `fisbe-mae`
+(`upstream` = MIC-DKFZ/nnssl; holds our `FISBeMAETrainer`), and `BiaPy-novabro/` → `NovaBro/BiaPy-novabro`, branch
+`master` (`upstream` = BiaPyX/BiaPy; holds our preprocessing split, zarr GT writing, dice and Soft Skeleton Recall
+losses). Fresh clone: `git submodule update --init`. To change fork code, commit and push inside the submodule first,
+then commit the updated gitlink (`git add PatchPerPix-novabro`) in this repo. `env/ppp.ext3` / `env/nnssl.ext3` /
+`env/BiaPy_env.ext3` install them editable from these folders (`sbatch/env/reinstall_editable_sbatch.sh` repoints
+them after a move).
 
 `PatchPerPix-novabro/CODEBASE.md` is the authoritative architecture reference (pipeline, file call-graph,
 TOML config sections, per-script function tables). Do not duplicate it here. Key facts to know up front:
