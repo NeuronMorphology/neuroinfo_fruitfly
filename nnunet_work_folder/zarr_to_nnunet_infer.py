@@ -13,8 +13,8 @@ A missing sidecar makes Tiff3DIO assume spacing (1,1,1), so every case gets one,
 done-marker. Unlike fisbe_to_nnunet.py this writes no dataset.json / labels / splits.
 
 Usage (inside env/nnunet.ext3, see sbatch/nnunet/nnunet_convert_infer_sbatch.sh):
-  python nnunet_work_folder/zarr_to_nnunet_infer.py --zarr-dir fisbe/himanshu_20x/test \
-      --out fisbe/nnUNet_raw/infer_himanshu_20x/imagesTs --spacing-attr voxel_size_um --workers 8
+  python nnunet_work_folder/zarr_to_nnunet_infer.py --zarr-dir datasets/flylight/himanshu_20x/test \
+      --out datasets/derived/nnUNet_raw/infer_himanshu_20x/imagesTs --spacing-attr voxel_size_um --workers 8
 """
 import argparse
 import glob

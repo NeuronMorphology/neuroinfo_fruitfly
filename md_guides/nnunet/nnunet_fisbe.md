@@ -45,8 +45,8 @@ Thresholds are tuned on the 5 val volumes (rm1500, MEAN S), then frozen and appl
 | Shared job settings | `sbatch/nnunet/nnunet_common.sh` |
 | Jobs | `sbatch/nnunet/nnunet_{env_install,gpu_check,prep,benchmark,train,predict,decode_eval}_sbatch.sh`, `nnunet_submit_train.sh` |
 | Logs | `sbatch/nnunet/logs/`, GPU util `gpu_log/nnunet/` |
-| nnU-Net raw | `fisbe/nnUNet_raw/Dataset501_FISBeCompletely/` (imagesTr 23, labelsTr 23, imagesTs 7, `splits_final.json`) |
-| nnU-Net preprocessed | `fisbe/nnUNet_preprocessed/Dataset501_FISBeCompletely/` |
+| nnU-Net raw | `datasets/derived/nnUNet_raw/Dataset501_FISBeCompletely/` (imagesTr 23, labelsTr 23, imagesTs 7, `splits_final.json`) |
+| nnU-Net preprocessed | `datasets/derived/nnUNet_preprocessed/Dataset501_FISBeCompletely/` |
 | nnU-Net results | `metrics/nnunet/nnUNet_results/Dataset501_FISBeCompletely/nnUNetTrainer_ckpt10__nnUNetResEncUNetLPlans__3d_fullres/fold_0/` |
 | Val tuning / test outputs | `metrics/nnunet/fisbe501_resencL_f0/{val_tune,test}/` |
 
@@ -141,13 +141,13 @@ so the 20x and 63x sets are fed at their native grids.
 | `himanshu_20x` | native 0.52×0.52×1.0 (`SPACING_ATTR=voxel_size_um`) | 24405206 | 24405207 (10 h) | 24405208 |
 | `himanshu` (63x) | native 0.19×0.19×0.38, up to 1.84 Gvox/vol | 24405209 | 24405262 (12 h, NPP=1 NPS=2) | 24405263 (WORKERS=2) |
 
-Outputs: input tifs `fisbe/nnUNet_raw/infer_<DS>/imagesTs`; probabilities
+Outputs: input tifs `datasets/derived/nnUNet_raw/infer_<DS>/imagesTs`; probabilities
 `metrics/nnunet/fisbe501_resencL_f0/<DS>/nnunet_out_final`; instances `.../<DS>/final_cc_t03/pred/<case>.zarr`
 (`volumes/pred_instance`). The 63x probabilities are large (~85 GB est.).
 
 ```bash
 DS=himanshu_20x SPACING_ATTR=voxel_size_um sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
-CKPT=final CONTINUE=1 INPUT_DIR=$PWD/fisbe/nnUNet_raw/infer_$DS/imagesTs \
+CKPT=final CONTINUE=1 INPUT_DIR=$PWD/datasets/derived/nnUNet_raw/infer_$DS/imagesTs \
   OUT_DIR=$PWD/metrics/nnunet/fisbe501_resencL_f0/$DS/nnunet_out_final \
   sbatch --export=ALL --time=10:00:00 sbatch/nnunet/nnunet_predict_sbatch.sh
 SPLIT=$DS GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
@@ -166,7 +166,7 @@ SPLIT=$DS GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
 
 Goal: one nnU-Net. Check that master (`nnUNet_ssl/` @ ced6fd7, 2.9 dev, `env/nnssl.ext3`) reproduces the 2.8.1
 baseline, then retrain the baseline on master. `NNUNET_FLAVOR=master` (in `nnunet_common.sh`) switches the same
-sbatch scripts to the nnssl overlay, `fisbe/nnUNet_preprocessed_ssl` (identical ResEnc-L plans + splits, plus master's
+sbatch scripts to the nnssl overlay, `datasets/derived/nnUNet_preprocessed_ssl` (identical ResEnc-L plans + splits, plus master's
 `fg_sampling` store) and `metrics/nnunet/nnUNet_results_master`. Master writes `checkpoint_*.safetensors` and reads
 2.8.1 `.pth`; the scripts accept either (`ckpt_file`). `nnUNetTrainer_ckpt10` is found via `nnUNet_extTrainer` as before.
 

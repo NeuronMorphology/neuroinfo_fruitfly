@@ -62,7 +62,7 @@ flowchart LR
   proj --> out[PNG or CSV]
 ```
 
-1. Pick a source. Real Zarrs under `fisbe/<dataset>/{train,val,test}/`, a
+1. Pick a source. Real Zarrs under `datasets/<category>/<dataset>/{train,val,test}/`, a
    TIFF/NRRD/NPY/HDF, a BiaPy result tree, or a PPP snapshot HDF.
 2. The command opens that file. Inventory reads only the Zarr header
    (shape, dtype, chunks). MIP commands copy one volume into memory.
@@ -76,7 +76,7 @@ Default `--limit` is 3 brains per dataset. Pass `--sample` for one brain.
 
 ```mermaid
 flowchart TD
-  skel["fisbe/1k_v1_u8/train/brain_00004.zarr"]
+  skel["datasets/synthetic/1k_v1_u8/train/brain_00004.zarr"]
   srcSqf["1k_v1_u8.sqf at /synth_MCFO/1k_v1_u8"]
   pppSqf["fisbe/sqf/1k_v1_u8/batch_*.sqf at /synth_MCFO/1k_v1_u8_ppp"]
   skel -->|raw and gt_instances symlinks| srcSqf
@@ -99,7 +99,7 @@ DATASETS=1k_v1_u8 sbatch sbatch/ppp/prep/pack_ppp_sqf_sbatch.sh
 
 Build the skeleton first with
 [`build_synth_from_sqf_sbatch.sh`](../../sbatch/ppp/prep/synth/build_synth_from_sqf_sbatch.sh)
-when `fisbe/<dataset>/{train,val,test}` does not exist yet. Prep order is in
+when `datasets/<category>/<dataset>/{train,val,test}` does not exist yet. Prep order is in
 [`ppp_prep.md`](../ppp/ppp_prep.md).
 
 ---
@@ -177,7 +177,7 @@ the repo root in an environment that has `zarr`, `numpy`, and `matplotlib`
 
 ### `fisbe`
 
-One sample of `fisbe/completely` only. `--input-file` is `split/stem` with
+One sample of `datasets/fisbe/completely` only. `--input-file` is `split/stem` with
 no `.zarr`. `--volume` is accepted and unused.
 
 | Mode | What it writes |
@@ -257,7 +257,7 @@ python -m imaging_helpers_hpc stats -i path/to/file.tif
 ## 6. Ground-truth connectivity
 
 [`imaging_helpers_hpc/check_gt_instance_connectivity.py`](../../imaging_helpers_hpc/check_gt_instance_connectivity.py)
-walks `fisbe/completely/{train,val,test}` and writes one CSV row per
+walks `datasets/fisbe/completely/{train,val,test}` and writes one CSV row per
 non-empty `gt_instances` channel: voxel count, number of 26-connected
 components, and the fraction of voxels in the largest component. It reads
 voxels. It uses the compute-node Python that already has `zarr` and `scipy`,

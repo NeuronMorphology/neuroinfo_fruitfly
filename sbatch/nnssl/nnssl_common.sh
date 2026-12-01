@@ -17,8 +17,8 @@ SSL_DATASET_NAME="${SSL_DATASET_NAME:-Dataset601_FISBeCompletelyMAE}"
 SSL_PLANS="${SSL_PLANS:-nnsslPlans}"
 SSL_CONFIG="${SSL_CONFIG:-noresample}"   # NOT the nnssl default `onemmiso`: that would shrink 0.44 um data 2.27x per axis
 SSL_FOLD="${SSL_FOLD:-all}"
-export nnssl_raw="${nnssl_raw:-${REPO_ROOT}/fisbe/nnssl_raw}"
-export nnssl_preprocessed="${nnssl_preprocessed:-${REPO_ROOT}/fisbe/nnssl_preprocessed}"
+export nnssl_raw="${nnssl_raw:-${REPO_ROOT}/datasets/derived/nnssl_raw}"
+export nnssl_preprocessed="${nnssl_preprocessed:-${REPO_ROOT}/datasets/derived/nnssl_preprocessed}"
 export nnssl_results="${nnssl_results:-${REPO_ROOT}/metrics/nnssl/nnssl_results}"
 SSL_RESULTS_PERSIST="${nnssl_results}"
 
@@ -30,10 +30,10 @@ PT_NAME="${PT_NAME:-FISBeMAE}"
 FT_PLANS="ptPlans_dynamic__${PT_NAME}"
 CONFIG=3d_fullres
 FOLD="${FOLD:-0}"
-export nnUNet_raw="${nnUNet_raw:-${REPO_ROOT}/fisbe/nnUNet_raw}"
-# Separate copy of fisbe/nnUNet_preprocessed/Dataset501 (made by nnssl_prep_sbatch.sh): nnU-Net 2.9 adds a
+export nnUNet_raw="${nnUNet_raw:-${REPO_ROOT}/datasets/derived/nnUNet_raw}"
+# Separate copy of datasets/derived/nnUNet_preprocessed/Dataset501 (made by nnssl_prep_sbatch.sh): nnU-Net 2.9 adds a
 # sampling-location store to the preprocessed folder, and the original is re-staged by the 2.8.1 baseline chain.
-export nnUNet_preprocessed="${nnUNet_preprocessed:-${REPO_ROOT}/fisbe/nnUNet_preprocessed_ssl}"
+export nnUNet_preprocessed="${nnUNet_preprocessed:-${REPO_ROOT}/datasets/derived/nnUNet_preprocessed_ssl}"
 export nnUNet_results="${nnUNet_results:-${REPO_ROOT}/metrics/nnssl/nnUNet_results}"
 export nnUNet_extTrainer="${nnUNet_extTrainer:-${REPO_ROOT}/nnssl_work_folder/nnunet_trainers}"
 PP_PERSIST="${nnUNet_preprocessed}"

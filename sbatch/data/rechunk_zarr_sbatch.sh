@@ -13,7 +13,7 @@
 # Submit from repo root, e.g.
 #   GLOB='metrics/nnunet/*/*/*/pred/*.zarr' ARRAYS='volumes/pred_instance' CHUNKS='128 512 512' \
 #     sbatch --export=ALL sbatch/data/rechunk_zarr_sbatch.sh
-#   GLOB='fisbe/himanshu_20x_2k/test/*.zarr' ARRAYS='volumes/raw volumes/raw_normalized' CHUNKS='1 128 512 512' \
+#   GLOB='datasets/flylight/himanshu_20x_2k/test/*.zarr' ARRAYS='volumes/raw volumes/raw_normalized' CHUNKS='1 128 512 512' \
 #     sbatch --export=ALL sbatch/data/rechunk_zarr_sbatch.sh
 
 set -euo pipefail

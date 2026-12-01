@@ -13,7 +13,7 @@
 #
 # 1) Val tuning grid (array): one task per non-comment line of GRID
 #      line format:  <name> <ckpt: final|best> <mode: cc|contact> <t_fg> <t_c> <min_core>
-#    NPZ = $RUN_DIR/validation_<ckpt>/*.npz, GT = fisbe/completely/val, RM_LIST default "1500".
+#    NPZ = $RUN_DIR/validation_<ckpt>/*.npz, GT = datasets/fisbe/completely/val, RM_LIST default "1500".
 #      GRID=nnunet_work_folder/val_tune_grid.txt sbatch --export=ALL --array=1-<n> \
 #        sbatch/nnunet/nnunet_decode_eval_sbatch.sh
 #    -> metrics/nnunet/$EXP/val_tune/<name>/{pred,eval_rm1500/fisbe_summary_rm1500.csv}
@@ -49,11 +49,11 @@ fi
 
 if [[ "${SPLIT}" == val ]]; then
   NPZ_DIR="${NPZ_DIR:-${RUN_DIR}/validation_${CKPT}}"
-  GT_DIR="${GT_DIR:-fisbe/completely/val}"
+  GT_DIR="${GT_DIR:-datasets/fisbe/completely/val}"
   BASE="metrics/nnunet/${EXP}/val_tune/${NAME}"
 else
   NPZ_DIR="${NPZ_DIR:-metrics/nnunet/${EXP}/${SPLIT}/nnunet_out_${CKPT}}"
-  GT_DIR="${GT_DIR:-fisbe/completely/${SPLIT}}"
+  GT_DIR="${GT_DIR:-datasets/fisbe/completely/${SPLIT}}"
   BASE="metrics/nnunet/${EXP}/${SPLIT}/${NAME}"
 fi
 GT_ARG="--gt-dir '${GT_DIR}'"

@@ -21,7 +21,7 @@ record in §8. Training on it is not planned yet.
 Related: [`ppp_prep.md`](../ppp/ppp_prep.md) (sqf packing, fg points),
 [`experiment_v2.md`](../experiments/experiment_v2.md) (Dataset Experiments, which this
 rung would extend), `lm2lineage/mcfo_sim/README.md` (the realistic simulator; this is
-its opposite end).
+its opposite end; `lm2lineage/` was removed 2026-12-01, see git commit `c395973`).
 
 ---
 

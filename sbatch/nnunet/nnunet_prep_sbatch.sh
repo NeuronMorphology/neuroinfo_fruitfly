@@ -27,7 +27,7 @@ mkdir -p "${nnUNet_raw}" "${nnUNet_preprocessed}" "${nnUNet_results}"
 
 if [[ "${SKIP_CONVERT:-0}" != 1 ]]; then
   echo "=== convert $(date) ==="
-  nnunet_exec "python -u nnunet_work_folder/fisbe_to_nnunet.py --fisbe fisbe/completely --out '${RAW_DS}' \
+  nnunet_exec "python -u nnunet_work_folder/fisbe_to_nnunet.py --fisbe datasets/fisbe/completely --out '${RAW_DS}' \
     --workers ${CONVERT_WORKERS} ${OVERWRITE:+--overwrite}"
   du -sh "${RAW_DS}"
 fi

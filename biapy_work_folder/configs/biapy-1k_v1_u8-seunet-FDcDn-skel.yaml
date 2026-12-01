@@ -1,5 +1,5 @@
 # BiaPy 3.7.0 -- synth MCFO 1k_v1_u8 (3-ch uint8 raw), F+Dc+Dn+skeleton-recall; hparams from the raytune FDcDn-skel winner.
-# Data tree: fisbe/biapy-1k_v1_u8-zarr (sbatch/biapy/biapy_prep_1k_sbatch.sh). Train with SRC_ROOT=fisbe/biapy-1k_v1_u8-zarr.
+# Data tree: datasets/derived/biapy-1k_v1_u8-zarr (sbatch/biapy/biapy_prep_1k_sbatch.sh). Train with SRC_ROOT=datasets/derived/biapy-1k_v1_u8-zarr.
 SYSTEM:
   NUM_CPUS: 12
   NUM_WORKERS: 12
@@ -28,21 +28,21 @@ PROBLEM:
 DATA:
   PATCH_SIZE: (80, 128, 128, 3)
   TRAIN:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/train/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/train/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   VAL:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/val/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/val/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/label
     FROM_TRAIN: false
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   TEST:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/test/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/test/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/test/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/test/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false

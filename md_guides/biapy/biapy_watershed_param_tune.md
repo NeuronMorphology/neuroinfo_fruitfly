@@ -298,8 +298,8 @@ Configs (only change vs winner: `DATA.TEST` → val):
 - `biapy_work_folder/configs/biapy_fdb_skel_l40s_wc_nopat_short_winner_valpred.yaml`
 
 ```yaml
-DATA.TEST.PATH: fisbe/biapy-no-aug-zarr/val/raw
-DATA.TEST.GT_PATH: fisbe/biapy-no-aug-zarr/val/label
+DATA.TEST.PATH: datasets/derived/biapy-no-aug-zarr/val/raw
+DATA.TEST.GT_PATH: datasets/derived/biapy-no-aug-zarr/val/label
 ```
 
 **One-time checkpoint hardlinks** (BiaPy loads `{job}_{run}-checkpoint-best.pth`):
@@ -329,7 +329,7 @@ ln \
   biapy_fdb_skel_l40s_wc_nopat_short_winner_valpred test
 ```
 
-Expect 5 val stems under each `…_valpred/per_image/` (`R22C03-…`, `VT012403-…`, `VT033614-…_H1`, `VT033614-…_H5`, `VT041298-…`), matching `fisbe/biapy-no-aug-zarr/val/label/`. Stage 1+ must use `--run …_valpred`, not the test short_winner run.
+Expect 5 val stems under each `…_valpred/per_image/` (`R22C03-…`, `VT012403-…`, `VT033614-…_H1`, `VT033614-…_H5`, `VT041298-…`), matching `datasets/derived/biapy-no-aug-zarr/val/label/`. Stage 1+ must use `--run …_valpred`, not the test short_winner run.
 
 Do **not** auto-wire this into the tuner.
 
@@ -344,7 +344,7 @@ Do **not** auto-wire this into the tuner.
 | FDb-dice valpred | `17951311` | `COMPLETED` `0:0` (~16m); 5 val stems in `…_short_winner_valpred/per_image/` |
 | FDb-skel valpred | `17951313` | `COMPLETED` `0:0` (~17m); 5 val stems in `…_short_winner_valpred/per_image/` |
 
-Val stems match `fisbe/biapy-no-aug-zarr/val/label/`; test short_winner `per_image/` still has 7 test stems (untouched). Stage 1+ must use `--run …_valpred`, not the test short_winner run.
+Val stems match `datasets/derived/biapy-no-aug-zarr/val/label/`; test short_winner `per_image/` still has 7 test stems (untouched). Stage 1+ must use `--run …_valpred`, not the test short_winner run.
 
 ---
 

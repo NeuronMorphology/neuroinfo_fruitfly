@@ -10,7 +10,7 @@ Leftovers from an interrupted run are repaired first: a stale .rechunk_tmp is de
 .rechunk_old exists, the old copy is moved back; if both exist, the swap had finished and the old copy is deleted.
 Target chunks are clipped to the array shape. Prints the file count before/after per zarr.
 
-  python rechunk_zarr.py --glob 'fisbe/himanshu_20x_2k/test/*.zarr' \
+  python rechunk_zarr.py --glob 'datasets/flylight/himanshu_20x_2k/test/*.zarr' \
       --arrays volumes/raw volumes/raw_normalized --chunks 1 128 512 512 --workers 12
   python rechunk_zarr.py --glob 'metrics/nnunet/*/*/*/pred/*.zarr' --arrays volumes/pred_instance \
       --chunks 128 512 512 --workers 12

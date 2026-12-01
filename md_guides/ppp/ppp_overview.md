@@ -304,7 +304,7 @@ can hide over-fragmentation and inflate F1. Metric walkthrough: archived
   Columns: `loss`/`loss_patch`/`loss_fg`; fg `dice`/`iou`/`precision`/`recall`; `numinst_acc_fg`;
   `overlap_precision`/`overlap_recall`; `aff_acc`/`aff_precision`/`aff_recall`/`aff_f1` (on gt-fg voxels). These are
   voxel-level only; instance metrics (avF1, C, FM, FS, …) still come from `-d validate_checkpoints`.
-  Plot with `ipynb/ppp_training_log_tracker.ipynb` or
+  Plot with `ipynb/ppp/ppp_training_log_tracker.ipynb` or
   `python PatchPerPix-novabro/experiments/ppp_train_track.py metrics/ppp/<exp>/run.log --val --val-plot out.png`.
   Runs from before 2026-11-06 logged one random val batch as an ordinary `Train process` line at
   `iteration % val_log_step == 2` (a spike in the train curve); pass `legacy_val_log_step=2000`

@@ -8,11 +8,13 @@ pyrightconfig.json
 # Data
 downloads/
 fisbe/
+# datasets/ holds the data (see datasets/README.md); only the catalog is tracked
+datasets/*
+!datasets/README.md
 *.h5j
 *.tif
 metrics/
 *.swc
-lm2lineage/runs/brain_smoke/r_small
 papers/
 
 /data
@@ -54,3 +56,9 @@ web/client/dist/
 web/server/.venv/
 web/server/__pycache__/
 web/.synth_preview/
+
+# Notebook editor layout sidecars
+*.ipynb.layout
+
+# pytest (tests/)
+.pytest_cache/

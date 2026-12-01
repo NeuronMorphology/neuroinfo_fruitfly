@@ -8,14 +8,14 @@
 #SBATCH --output=sbatch/nnunet/logs/%x-%j.out
 #SBATCH --error=sbatch/nnunet/logs/%x-%j.err
 
-# CPU job: a GT-less zarr set (fisbe/<DS>/test) -> nnU-Net prediction input folder
+# CPU job: a GT-less zarr set (datasets/<category>/<DS>/test) -> nnU-Net prediction input folder
 #   ${nnUNet_raw}/infer_<DS>/imagesTs/<case>_000{0,1,2}.tif + <case>.json (spacing ZYX)
 # Then predict with nnunet_predict_sbatch.sh (INPUT_DIR=that folder) and decode with
 # nnunet_decode_eval_sbatch.sh (SPLIT=<DS> GT_DIR=none). Re-running skips converted cases (OVERWRITE=1 to redo).
 # Submit from repo root:
 #   DS=himanshu_r044 SPACING="0.44 0.44 0.44"   sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
 #   DS=himanshu_20x  SPACING_ATTR=voxel_size_um sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
-# Env: DS (required), SPACING "Z Y X" or SPACING_ATTR (zarr attr, X Y Z), ZARR_DIR (fisbe/<DS>/test),
+# Env: DS (required), SPACING "Z Y X" or SPACING_ATTR (zarr attr, X Y Z), ZARR_DIR (<dataset_dir DS>/test),
 #      OUT (infer folder), CONVERT_WORKERS (8), OVERWRITE=1.
 
 set -euo pipefail
@@ -23,8 +23,12 @@ REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
 cd "${REPO_ROOT}"
 source sbatch/nnunet/nnunet_common.sh
 
-: "${DS:?set DS=<dataset under fisbe/>}"
-ZARR_DIR="${ZARR_DIR:-fisbe/${DS}/test}"
+source sbatch/datasets.sh
+: "${DS:?set DS=<dataset name under datasets/{fisbe,synthetic,flylight}/>}"
+if [[ -z "${ZARR_DIR:-}" ]]; then
+  DS_DIR="$(dataset_dir "${DS}")" || exit 1
+  ZARR_DIR="${DS_DIR}/test"
+fi
 OUT="${OUT:-${nnUNet_raw}/infer_${DS}/imagesTs}"
 CONVERT_WORKERS="${CONVERT_WORKERS:-8}"
 if [[ -n "${SPACING:-}" ]]; then

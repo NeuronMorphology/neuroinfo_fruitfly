@@ -1,7 +1,7 @@
 # Use `1k_v1_u8` in the BiaPy pipeline
 
-Plan for training and testing BiaPy on `fisbe/1k_v1_u8` the same way the
-current configs train on `fisbe/completely`.
+Plan for training and testing BiaPy on `datasets/synthetic/1k_v1_u8` the same way the
+current configs train on `datasets/fisbe/completely`.
 
 `1k_v1_u8` is already a FISBe-layout Zarr tree (CZYX `volumes/raw` and
 `volumes/gt_instances`, splits `train` / `val` / `test`). BiaPy does not
@@ -20,7 +20,7 @@ why its arrays are SquashFS symlinks),
 
 | | completely | `1k_v1_u8` |
 |---|---|---|
-| Root | `fisbe/completely/{train,val,test}/*.zarr` | `fisbe/1k_v1_u8/{train,val,test}/*.zarr` |
+| Root | `datasets/fisbe/completely/{train,val,test}/*.zarr` | `datasets/synthetic/1k_v1_u8/{train,val,test}/*.zarr` |
 | Arrays BiaPy prep reads | `volumes/raw`, `volumes/gt_instances` | same keys |
 | Channels | 3 (CZYX) | 3 (HA, V5, FLAG), from the synth writer |
 | Sample list | section `(1)` of `evaluate-instance-segmentation/assets/sample_list_per_split.txt` | section `(7)` |
@@ -37,9 +37,9 @@ raw `CZYX → ZYXC`, and writes `{split}/raw` and `{split}/label`.
 ```mermaid
 flowchart LR
   sqf["1k_v1_u8.sqf<br/>/synth_MCFO/1k_v1_u8"]
-  src["fisbe/1k_v1_u8<br/>symlinks"]
+  src["datasets/synthetic/1k_v1_u8<br/>symlinks"]
   prep["biapy_prep_main.py<br/>unique instance ids"]
-  tree["fisbe/biapy-1k_v1_u8-zarr"]
+  tree["datasets/derived/biapy-1k_v1_u8-zarr"]
   pre["preprocessing<br/>label_F* caches"]
   yaml["YAML copy<br/>DATA.*.PATH"]
   sbatch["biapy-py_sbatch.sh<br/>SRC_ROOT"]
@@ -54,13 +54,13 @@ flowchart LR
 2. Fix the instance-id merge, then materialize a BiaPy tree.
 3. Point a YAML copy and the train sbatch at that tree.
 4. Preprocess channel GT, then train and test with test `IN_MEMORY` off.
-5. Evaluate against `fisbe/1k_v1_u8/test` with the SquashFS mounted.
+5. Evaluate against `datasets/synthetic/1k_v1_u8/test` with the SquashFS mounted.
 
 ---
 
 ## 1. Mount the SquashFS
 
-`volumes/raw` and `volumes/gt_instances` under `fisbe/1k_v1_u8` are
+`volumes/raw` and `volumes/gt_instances` under `datasets/synthetic/1k_v1_u8` are
 symlinks into `/synth_MCFO/1k_v1_u8`. They resolve only while
 `/scratch/vh2308/data/synth_MCFO/1k_v1_u8.sqf` is an overlay. The web job
 and `sbatch/ppp/prep/synth/build_synth_from_sqf_sbatch.sh` already mount
@@ -81,11 +81,11 @@ each channel’s voxel values into one `uint16` ZYX volume:
 merged[instance_ids] = mask[instance_ids]  # instance_ids = mask > 0
 ```
 
-The synth writer (`lm2lineage/mcfo_sim/mcfo_sim/scene.py`) stores a
+The synth writer (`lm2lineage/mcfo_sim/mcfo_sim/scene.py`, removed 2026-12-01; in git at `c395973`) stores a
 **binary** mask per neuron (`0` or `1`) in `volumes/gt_instances`. Unique
 ids go in a separate `volumes/gt_labels` array (uint16, brightest neuron
 wins overlaps). `build_synth_vh.py` only symlinks `raw` and
-`gt_instances`, so `gt_labels` is not exposed under `fisbe/1k_v1_u8`
+`gt_instances`, so `gt_labels` is not exposed under `datasets/synthetic/1k_v1_u8`
 even when the SquashFS has it.
 
 If the channels are binary, the current merge writes `1` for every
@@ -109,16 +109,16 @@ Check one mounted sample before converting the set:
   alternative.
 
 `uint16` is enough: synth images are designed for on the order of 1–60
-neurons (`lm2lineage/mcfo_sim/README_brain.md`).
+neurons (`lm2lineage/mcfo_sim/README_brain.md`, same commit).
 
 Prep loads each volume with `np.array`. Do the one-sample check first.
 Then, with augmentations left off (BiaPy augments at train time; the
-completely configs read `fisbe/biapy-no-aug-zarr`):
+completely configs read `datasets/derived/biapy-no-aug-zarr`):
 
 ```bash
 python biapy_work_folder/biapy_prep_main.py \
-  -i fisbe/1k_v1_u8 \
-  -o fisbe/biapy-1k_v1_u8-zarr \
+  -i datasets/synthetic/1k_v1_u8 \
+  -o datasets/derived/biapy-1k_v1_u8-zarr \
   -s train val test
 ```
 
@@ -137,17 +137,17 @@ retarget every split:
 DATA:
   PATCH_SIZE: (80, 128, 128, 3)   # ZYXC; last dim is the 3 MCFO channels
   TRAIN:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/train/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/train/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
   VAL:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/val/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/val/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/label
     # same axes
   TEST:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/test/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/test/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/test/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/test/label
     IN_MEMORY: false          # true loads the whole split; this split is 95 volumes
     LOAD_GT: true
 ```
@@ -156,7 +156,7 @@ Train does not keep those paths. `sbatch/biapy/biapy-py_sbatch.sh` stages
 train and val from a fixed root:
 
 ```bash
-SRC_ROOT="fisbe/biapy-no-aug-zarr"
+SRC_ROOT="datasets/derived/biapy-no-aug-zarr"
 ```
 
 `run_biapy-py.py` (`apply_stage_path_overrides`) then points `DATA.TRAIN`
@@ -168,7 +168,7 @@ YAML paths directly. Preprocessing writes the `label_F*` caches next to
 on the new tree before train.
 
 The YAMLs set no `DATA.NORMALIZATION`. Prep writes `raw` unchanged.
-Completely raw in `fisbe/biapy-no-aug-zarr` is uint16. `1k_v1_u8` raw is
+Completely raw in `datasets/derived/biapy-no-aug-zarr` is uint16. `1k_v1_u8` raw is
 uint8 (PPP prep uses `CLIPMAX=255` for it). BiaPy 3.7.0 fills in the
 default `zero_mean_unit_variance` with `MEAN_VAL` / `STD_VAL` left at
 `-1` (see the resolved copy under
@@ -210,7 +210,7 @@ Order, from the repo root, after the tree exists and `SRC_ROOT` matches it:
 ## 5. Eval and the viewer
 
 `evalinstseg` matches each prediction stem to
-`{gt_folder}/{stem}.zarr`. Point `--gt_file` at `fisbe/1k_v1_u8/test` and
+`{gt_folder}/{stem}.zarr`. Point `--gt_file` at `datasets/synthetic/1k_v1_u8/test` and
 `--gt_key` at `volumes/gt_instances`. That job mounts `1k_v1_u8.sqf` too.
 Section `(2)` of the sample list (partly labeled) has no `brain_*`
 names, so these samples are not flagged partly labeled. BiaPy still
@@ -222,16 +222,16 @@ includes section `(7)`. Predictions show up by filename. No extra
 dataset wiring in `web/server/services/biapy_loader.py`.
 
 `evaluate-instance-segmentation/biapy_eval.py` is the wrong scorer for
-this split. It always reads ground truth from `fisbe/completely/{split}`.
+this split. It always reads ground truth from `datasets/fisbe/completely/{split}`.
 Use it for the completely cross-test in section 6. Scoring `1k_v1_u8`
-still needs `--gt_file fisbe/1k_v1_u8/test` and the SquashFS mount.
+still needs `--gt_file datasets/synthetic/1k_v1_u8/test` and the SquashFS mount.
 
 ---
 
 ## 6. Test the 1k checkpoint on completely/test
 
 `biapy-1k_v1_u8-seunet-FDcDn-skel.yaml` tests the synthetic split
-(`fisbe/biapy-1k_v1_u8-zarr/test`, 95 `brain_*` volumes). Test mode reads
+(`datasets/derived/biapy-1k_v1_u8-zarr/test`, 95 `brain_*` volumes). Test mode reads
 `DATA.TEST` from the YAML, so submitting that stem as `test` runs the
 synthetic split. Completely needs its own YAML copy.
 
@@ -247,11 +247,11 @@ only after the train job has exited. A link made while training is still
 writing keeps the weights from that moment.
 
 Completely test for BiaPy is already materialized (7 volumes, names match
-`fisbe/completely/test`):
+`datasets/fisbe/completely/test`):
 
 ```text
-fisbe/biapy-no-aug-zarr/test/raw
-fisbe/biapy-no-aug-zarr/test/label
+datasets/derived/biapy-no-aug-zarr/test/raw
+datasets/derived/biapy-no-aug-zarr/test/label
 ```
 
 ```mermaid
@@ -261,7 +261,7 @@ flowchart LR
   yaml["YAML copy<br/>DATA.TEST = completely"]
   test["biapy-py test<br/>-j trained job"]
   tiff["per_image_instances"]
-  eval["biapy_eval.py<br/>fisbe/completely/test"]
+  eval["biapy_eval.py<br/>datasets/fisbe/completely/test"]
 
   ckpt --> link --> test
   yaml --> test --> tiff --> eval
@@ -279,8 +279,8 @@ are ignored.
 
 ```yaml
   TEST:
-    PATH: fisbe/biapy-no-aug-zarr/test/raw
-    GT_PATH: fisbe/biapy-no-aug-zarr/test/label
+    PATH: datasets/derived/biapy-no-aug-zarr/test/raw
+    GT_PATH: datasets/derived/biapy-no-aug-zarr/test/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: true          # 7 volumes; the 1k YAML uses false because that split has 95
@@ -323,7 +323,7 @@ and the other five).
 `biapy-v1-no-aug`. Submit the same container with this run.
 `biapy_eval.py` converts `per_image_instances` TIFFs to integer-label
 Zarrs, then calls `evalinstseg.evaluate_file`. Ground truth is
-`fisbe/completely/test/<stem>.zarr`, key `volumes/gt_instances`.
+`datasets/fisbe/completely/test/<stem>.zarr`, key `volumes/gt_instances`.
 Localization is clDice, assignment is greedy.
 
 ```bash
@@ -367,8 +367,8 @@ directory. This stage writes a new job under `metrics/biapy/`.
 `biapy_work_folder/configs/biapy_fcdcdn_skel_l40s_c3_winner.yaml` is the
 same seunet, `F`/`Dc`/`Dn` channels, patch `(80, 128, 128, 3)`, watershed,
 and one-cycle settings as `biapy-1k_v1_u8-seunet-FDcDn-skel.yaml`, with
-`DATA.*` already on `fisbe/biapy-no-aug-zarr`. Copy that file. Copying the
-1k YAML instead leaves `DATA.*` on `fisbe/biapy-1k_v1_u8-zarr`.
+`DATA.*` already on `datasets/derived/biapy-no-aug-zarr`. Copy that file. Copying the
+1k YAML instead leaves `DATA.*` on `datasets/derived/biapy-1k_v1_u8-zarr`.
 
 With `MODEL.SAVE_CKPT_FREQ` at its default, the 1k run only stores the
 best validation file:
@@ -398,7 +398,7 @@ flowchart LR
   ft["train on completely<br/>new job dir"]
   testyaml["test YAML<br/>no CHECKPOINT_FILE"]
   test["test run 0<br/>-j fine-tune job"]
-  eval["biapy_eval.py<br/>fisbe/completely/test"]
+  eval["biapy_eval.py<br/>datasets/fisbe/completely/test"]
 
   ckpt --> yaml --> runner --> ft --> testyaml --> test --> eval
 ```
@@ -408,7 +408,7 @@ flowchart LR
 Copy the winner YAML to
 `biapy_work_folder/configs/biapy-ft-completely-from-1k_v1_u8-seunet-FDcDn-skel.yaml`.
 Leave `DATA.TRAIN`, `DATA.VAL`, and `DATA.TEST` on
-`fisbe/biapy-no-aug-zarr`. Add:
+`datasets/derived/biapy-no-aug-zarr`. Add:
 
 ```yaml
 MODEL:
@@ -447,14 +447,14 @@ contain `Loading checkpoint from file` and `Model weights loaded!`.
 ### 7.3 Train
 
 `sbatch/biapy/biapy-py_sbatch.sh` stages train and val from
-`SRC_ROOT`, default `fisbe/biapy-no-aug-zarr`. Leave that default. An
-exported `SRC_ROOT=fisbe/biapy-1k_v1_u8-zarr` would fine-tune on the
+`SRC_ROOT`, default `datasets/derived/biapy-no-aug-zarr`. Leave that default. An
+exported `SRC_ROOT=datasets/derived/biapy-1k_v1_u8-zarr` would fine-tune on the
 synthetic tree again. `apply_stage_path_overrides` then points
 `DATA.TRAIN` and `DATA.VAL` at the staged copy. `DATA.TEST` stays on the
 YAML.
 
 Staging requires exactly one `label_F*_Dc*_Dn*_Sk*_I` directory under
-both `fisbe/biapy-no-aug-zarr/train` and `.../val`. Those caches come from
+both `datasets/derived/biapy-no-aug-zarr/train` and `.../val`. Those caches come from
 the completely `F`/`Dc`/`Dn` plus skeleton-recall preprocessing. Skip
 preprocessing when that directory is already the only match.
 
@@ -487,7 +487,7 @@ directory.
 Copy the train YAML to
 `biapy-ft-completely-from-1k_v1_u8-seunet-FDcDn-skel-test.yaml` and remove
 `PATHS.CHECKPOINT_FILE`. Leave `DATA.TEST` on
-`fisbe/biapy-no-aug-zarr/test` with `IN_MEMORY: true` (7 volumes). Test
+`datasets/derived/biapy-no-aug-zarr/test` with `IN_MEMORY: true` (7 volumes). Test
 mode forces `LOAD_CHECKPOINT: true`. With an empty `CHECKPOINT_FILE`,
 `LOAD_CHECKPOINT_EPOCH` defaults to `best_on_val` and loads
 `{job}_0-checkpoint-best.pth` from the job directory.
@@ -511,7 +511,7 @@ metrics/biapy/biapy-ft-completely-from-1k_v1_u8-seunet-FDcDn-skel/results/biapy-
 ### 7.5 Score
 
 Same scorer as section 6.3. `biapy_eval.py` reads ground truth from
-`fisbe/completely/test` and predictions from
+`datasets/fisbe/completely/test` and predictions from
 `metrics/biapy/<config-name>/results/<job-name>_<run-id>/per_image_instances`.
 Both name flags are the BiaPy job name, not the test YAML stem.
 
@@ -541,18 +541,18 @@ then drops components smaller than 500 voxels, same as section 6.
 
 - [ ] One mounted sample: raw shape `C=3` and spatial size ≥ `(80, 128, 128)`, `gt_instances` max, `gt_labels` present or absent.
 - [ ] Merge assigns a unique id per neuron (or the check showed ids are already unique).
-- [ ] `fisbe/biapy-1k_v1_u8-zarr/{train,val,test}/{raw,label}` written from a job that mounts `1k_v1_u8.sqf`.
+- [ ] `datasets/derived/biapy-1k_v1_u8-zarr/{train,val,test}/{raw,label}` written from a job that mounts `1k_v1_u8.sqf`.
 - [ ] YAML copy with `DATA.*.PATH` / `GT_PATH` on that tree, and `DATA.TEST.IN_MEMORY: false`.
 - [ ] `SRC_ROOT` in `sbatch/biapy/biapy-py_sbatch.sh` is the same tree.
 - [ ] Preprocessing finished; train staging resolves exactly one `label_F*` directory.
 - [ ] Node-local disk fits the staged train and val raw plus that cache.
-- [ ] Test and `evalinstseg` run with the SquashFS mounted and `--gt_file fisbe/1k_v1_u8/test`.
+- [ ] Test and `evalinstseg` run with the SquashFS mounted and `--gt_file datasets/synthetic/1k_v1_u8/test`.
 - [ ] Train job exited, then `…_0-checkpoint-best.pth` hardlinked to `…_completely_test-checkpoint-best.pth`.
-- [ ] YAML copy `biapy-1k_v1_u8-seunet-FDcDn-skel-completely-test.yaml` with `DATA.TEST` on `fisbe/biapy-no-aug-zarr/test` and `IN_MEMORY: true`.
+- [ ] YAML copy `biapy-1k_v1_u8-seunet-FDcDn-skel-completely-test.yaml` with `DATA.TEST` on `datasets/derived/biapy-no-aug-zarr/test` and `IN_MEMORY: true`.
 - [ ] Test submitted with `-j biapy-1k_v1_u8-seunet-FDcDn-skel -r completely_test`.
-- [ ] `biapy_eval.py` scored `per_image_instances` against `fisbe/completely/test` into `eval-inst_metrics/test/`.
-- [ ] Fine-tune YAML copied from `biapy_fcdcdn_skel_l40s_c3_winner.yaml`, with `DATA.*` on `fisbe/biapy-no-aug-zarr`, `MODEL.LOAD_CHECKPOINT: true`, and `PATHS.CHECKPOINT_FILE` on the 1k `…_0-checkpoint-best.pth`.
+- [ ] `biapy_eval.py` scored `per_image_instances` against `datasets/fisbe/completely/test` into `eval-inst_metrics/test/`.
+- [ ] Fine-tune YAML copied from `biapy_fcdcdn_skel_l40s_c3_winner.yaml`, with `DATA.*` on `datasets/derived/biapy-no-aug-zarr`, `MODEL.LOAD_CHECKPOINT: true`, and `PATHS.CHECKPOINT_FILE` on the 1k `…_0-checkpoint-best.pth`.
 - [ ] Train mode in `run_biapy-py.py` keeps a YAML `LOAD_CHECKPOINT: true`. The train log shows `Model weights loaded!`.
-- [ ] Train submitted with `SRC_ROOT` left at `fisbe/biapy-no-aug-zarr`, and exactly one `label_F*_Dc*_Dn*_Sk*_I` under train and val.
+- [ ] Train submitted with `SRC_ROOT` left at `datasets/derived/biapy-no-aug-zarr`, and exactly one `label_F*_Dc*_Dn*_Sk*_I` under train and val.
 - [ ] Test YAML has no `PATHS.CHECKPOINT_FILE`, submitted with `-j` the fine-tune stem and `-r 0`.
-- [ ] `biapy_eval.py` scored that fine-tune run against `fisbe/completely/test` into the fine-tune job’s `eval-inst_metrics/test/`.
+- [ ] `biapy_eval.py` scored that fine-tune run against `datasets/fisbe/completely/test` into the fine-tune job’s `eval-inst_metrics/test/`.

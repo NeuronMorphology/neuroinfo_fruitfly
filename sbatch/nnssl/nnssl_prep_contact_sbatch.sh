@@ -30,7 +30,7 @@ echo "=== 0) regression: r=1 == Dataset501 labels $(date) ==="
 nnssl_exec "cd nnunet_work_folder && python - <<'PY'
 import glob, os, numpy as np, tifffile, zarr
 from fisbe_to_nnunet import build_label
-z = sorted(glob.glob('../fisbe/completely/val/*.zarr'))[0]
+z = sorted(glob.glob('../datasets/fisbe/completely/val/*.zarr'))[0]
 name = os.path.basename(z)[:-5]
 g = zarr.open(z, mode='r')
 lab = build_label(g['volumes/gt_instances'], (slice(None),) * 3, contact_radius=1)
@@ -42,11 +42,11 @@ PY"
 for r in ${RADII}; do
   OUT="${nnUNet_raw}/Dataset50${r}_FISBeContactR${r}"
   echo "=== 1) r=${r} -> ${OUT} $(date) ==="
-  nnssl_exec "python -u nnunet_work_folder/fisbe_to_nnunet.py --fisbe fisbe/completely --out '${OUT}' \
+  nnssl_exec "python -u nnunet_work_folder/fisbe_to_nnunet.py --fisbe datasets/fisbe/completely --out '${OUT}' \
     --contact-radius ${r} --link-images-from '${SRC}' --workers ${WORKERS}"
   echo "=== 2) oracle npz r=${r} $(date) ==="
   nnssl_exec "python -u nnunet_work_folder/make_oracle_npz.py --labels '${OUT}/labelsTr' \
-    --cases-from fisbe/completely/val --out metrics/nnunet/oracle_r${r}/val_npz"
+    --cases-from datasets/fisbe/completely/val --out metrics/nnunet/oracle_r${r}/val_npz"
 done
 
 echo "=== 3) contact / overlap share of foreground (train+val) $(date) ==="

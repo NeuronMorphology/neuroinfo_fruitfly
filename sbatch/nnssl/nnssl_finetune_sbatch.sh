@@ -24,7 +24,7 @@
 #   ARM=scratch    FT_TR=FISBeFT_<N>ep sbatch --export=ALL sbatch/nnssl/nnssl_finetune_sbatch.sh
 # Multi-GPU (Fix A/B 2026-11-28): NUM_GPUS=2 FT_TR=FISBeFT_sgdds_<N>ep ... sbatch --gres=gpu:2 ...
 # Other labels: DATASET_ID=502 DATASET_NAME=Dataset502_FISBeContactR2 (needs its nnUNetResEncUNetLPlans preprocessed
-#   in fisbe/nnUNet_preprocessed_ssl first; plan_like_dynamic / --from_scratch then work as for 501).
+#   in datasets/derived/nnUNet_preprocessed_ssl first; plan_like_dynamic / --from_scratch then work as for 501).
 
 set -euo pipefail
 REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"

@@ -55,7 +55,7 @@ Submit the controller from the **repo root** (same convention as other sbatch sc
 
 1. Pick a base YAML (e.g. `biapy-aug-zarr-seunet-FDb-skel.yaml`).
 2. Preprocessing already done for that channel/skel cache under
-   `fisbe/biapy-no-aug-zarr/{train,val}/label_F*_Sk*_I`.
+   `datasets/derived/biapy-no-aug-zarr/{train,val}/label_F*_Sk*_I`.
 3. Manual train via `biapy-py_sbatch_chain.sh` / `biapy-py_sbatch.sh` still works.
 4. Choose objective: e.g. `min(val_loss)` or `max(val_iou_f)`.
 5. Decide search GPU (`h200` vs `l40s`) — batch size / LR are not portable across types

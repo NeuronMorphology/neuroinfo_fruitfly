@@ -14,7 +14,7 @@ select:
 download:
   dir: downloads
 convert:
-  out: fisbe/hg_hits_20x/test
+  out: datasets/flylight/hg_hits_20x/test
   format: zarr
   bits: 8
   normalize: {method: clip, clipmax: 1500}

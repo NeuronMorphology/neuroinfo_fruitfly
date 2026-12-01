@@ -18,7 +18,7 @@ colours, stored as 4-bit intensities, plus simple background noise. There is no 
 | Raw | 3 channels, `uint8` with values 0–15 ("4-bit"), `clipmax = 15` attr |
 | Neurons | U{10..30} per volume (mean 20.0 in the build), one connected piece each |
 | Splits | 50,000 train / 100 val / 100 test (`tube_00000` … `tube_50199`) |
-| Storage | 20 SquashFS parts in `fisbe/sqf/simple_v1_src/`, 123 GB, ~2.45 MB per sample |
+| Storage | 20 SquashFS parts in `datasets/synthetic/simple_v1/sqf/`, 123 GB, ~2.45 MB per sample |
 | Code | `synthetic/simple_tubes/` (generator, verifier), `setup01/gpu_confetti.py` (training) |
 | Build job | `sbatch/ppp/prep/simple/generate_simple_sbatch.sh` (CPU only) |
 | Training config | `setup01/configs/exp/dsexp/dsexp_simple_v1.toml` |
@@ -29,9 +29,9 @@ colours, stored as 4-bit intensities, plus simple background noise. There is no 
 
 ```
 generate_simple_sbatch.sh  (submitter, no array id)
- ├─ generate skeleton  → fisbe/simple_v1/  (train/ & meta/ links, loose val/test zarrs,
+ ├─ generate skeleton  → datasets/synthetic/simple_v1/  (train/ & meta/ links, loose val/test zarrs,
  │                       sample_list_per_split.txt, source_sqf.txt)
- │                       fisbe/fg_points/simple_v1 -> /simple_v1/fg_points
+ │                       datasets/derived/fg_points/simple_v1 -> /simple_v1/fg_points
  └─ sbatch --array=0-19  (one task per part, 2,510 samples each)
       ├─ generate render --verify      on $SLURM_TMPDIR, 16 workers
       │    per sample:  seed → neuron trees → rasterise → background noise
@@ -40,7 +40,7 @@ generate_simple_sbatch.sh  (submitter, no array id)
       │                 → verify_zarr()
       ├─ mksquashfs  → part_<i>.tmp.sqf     (image root simple_v1/)
       ├─ verify again through the mounted image
-      └─ mv → fisbe/sqf/simple_v1_src/part_<i>.sqf
+      └─ mv → datasets/synthetic/simple_v1/sqf/part_<i>.sqf
 
 training (ppp_job.sh mounts the parts from source_sqf.txt)
  └─ train.py: uint8 raw → gp.Normalize(1/15)
@@ -85,7 +85,7 @@ DATASET=simple_v1_dry TOTAL=60 SPLITS=40,10,10 PARTS=1 \
   sbatch sbatch/ppp/prep/simple/generate_simple_sbatch.sh
 ```
 
-Delete `fisbe/simple_v1_dry`, `fisbe/sqf/simple_v1_dry_src` and `fisbe/fg_points/simple_v1_dry`
+Delete `datasets/synthetic/simple_v1_dry`, `datasets/synthetic/simple_v1_dry/sqf` and `datasets/derived/fg_points/simple_v1_dry`
 afterwards.
 
 ### 2.3 Full build
@@ -128,7 +128,7 @@ All of val and test (`50,000–50,199`) sit in `part_19`, which is why it is the
 
 ### 2.4 After the build
 
-Nothing else is needed. `ppp_job.sh` reads `fisbe/simple_v1/source_sqf.txt` and adds each part
+Nothing else is needed. `ppp_job.sh` reads `datasets/synthetic/simple_v1/source_sqf.txt` and adds each part
 as an `--overlay`. Its `need_ppp` stays 0 because no link points into `/synth_MCFO`. Training
 uses the data overlay `configs/exp/dsexp/dsexp_simple_v1.toml` (train and val on `simple_v1`,
 GPU confetti on). Pair it with `dsexp_pre.toml` to also validate on `completely`.
@@ -136,11 +136,11 @@ GPU confetti on). Pair it with `dsexp_pre.toml` to also validate on `completely`
 ### 2.5 Inspecting, verifying and regenerating samples
 
 The train zarrs, `meta/` and the fg points exist only inside the parts. On the host,
-`fisbe/simple_v1/train` and `fisbe/simple_v1/meta` are dangling links by design. To read them,
+`datasets/synthetic/simple_v1/train` and `datasets/synthetic/simple_v1/meta` are dangling links by design. To read them,
 mount the parts (all 20 for train; `part_19` alone is enough for val/test):
 
 ```bash
-OVL=$(grep -v '^#' fisbe/simple_v1/source_sqf.txt | sed 's/^/--overlay /; s/$/:ro/' | tr '\n' ' ')
+OVL=$(grep -v '^#' datasets/synthetic/simple_v1/source_sqf.txt | sed 's/^/--overlay /; s/$/:ro/' | tr '\n' ' ')
 singularity exec $OVL --overlay env/ppp.ext3:ro $SIF /bin/bash -c \
   'source /ext3/env.sh; conda activate ppp; cd /scratch/wmz2007/neuroinfo_fruitfly;
    ls /simple_v1/train | wc -l   # 50000'
@@ -342,18 +342,18 @@ count.
 ### 4.3 On disk
 
 ```
-fisbe/sqf/simple_v1_src/part_{0..19}.sqf     image root simple_v1/ → mounts at /simple_v1
+datasets/synthetic/simple_v1/sqf/part_{0..19}.sqf     image root simple_v1/ → mounts at /simple_v1
   /simple_v1/{train,val,test}/tube_XXXXX.zarr   (overlays merge the 20 parts)
   /simple_v1/meta/   /simple_v1/fg_points/
 
-fisbe/simple_v1/                              on scratch
+datasets/synthetic/simple_v1/                              on scratch
   train -> /simple_v1/train                   no host inodes for 50k samples
   meta  -> /simple_v1/meta
   val/, test/                                 loose zarr skeletons: .zgroup/.zattrs and
                                               volumes/<array> -> /simple_v1/<split>/... links
   sample_list_per_split.txt                   all 50,200 names
   source_sqf.txt                              the 20 parts, read by ppp_job.sh
-fisbe/fg_points/simple_v1 -> /simple_v1/fg_points
+datasets/derived/fg_points/simple_v1 -> /simple_v1/fg_points
 ```
 
 The loose val/test skeletons exist so host-side tools such as `ppp_submit_test.sh` can list

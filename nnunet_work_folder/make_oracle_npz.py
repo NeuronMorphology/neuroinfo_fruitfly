@@ -4,7 +4,7 @@ files (<out>/<case>.npz, key 'probabilities' = [neuron, contact, overlap] as 0/1
 decode -> score path can be tested before a model exists and the decode modes get an oracle ceiling.
 
   python nnunet_work_folder/make_oracle_npz.py --labels $nnUNet_raw/Dataset501_FISBeCompletely/labelsTr \
-      --cases-from fisbe/completely/val --out metrics/nnunet/oracle/val_npz
+      --cases-from datasets/fisbe/completely/val --out metrics/nnunet/oracle/val_npz
 """
 import argparse
 import glob

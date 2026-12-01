@@ -4,7 +4,7 @@
 User decisions 2026-11-23: native 20x grid (no resampling; nnssl config `noresample`), 500 of the 2000
 himanshu_20x_2k volumes, keep the 69 FISBe completely train+val images, 4-GPU MAE.
 
-20x source: fisbe/himanshu_20x_2k/test/<vol>.zarr, `volumes/raw` uint8 (raw >> 4), shape (3, Z, Y, X), unaligned,
+20x source: datasets/flylight/himanshu_20x_2k/test/<vol>.zarr, `volumes/raw` uint8 (raw >> 4), shape (3, Z, Y, X), unaligned,
 `.zattrs` voxel_size_um = [x, y, z] (0.52, 0.52, 1.0 typically) and area Brain/VNC. Selection: random.Random(seed)
 sample stratified by area, proportional to the pool (1268 brain / 732 VNC -> 317 / 183 of 500).
 Each channel -> <vol>_c<k>.nii.gz (SimpleITK writes the ZYX array; spacing set as (x, y, z)).
@@ -63,7 +63,7 @@ def convert_one(job):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--src", default="fisbe/himanshu_20x_2k/test")
+    p.add_argument("--src", default="datasets/flylight/himanshu_20x_2k/test")
     p.add_argument("--n", type=int, default=500)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--val-20x", type=int, default=10, help="20x volumes held out for the MAE val loss")

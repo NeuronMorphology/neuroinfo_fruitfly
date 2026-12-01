@@ -217,7 +217,7 @@ Job 8  Compare metrics + note results in this guide
    python -c 'import ray, optuna; from ray.tune.search.optuna import OptunaSearch; print(ray.__version__, optuna.__version__)'
    ```
 2. Confirm dice Stage A is live (`BiaPy-novabro` editable; `DATA_CHANNELS_LOSSES: dice` already trained once if possible).
-3. Confirm channel GT dirs exist under `fisbe/biapy-no-aug-zarr/`:
+3. Confirm channel GT dirs exist under `datasets/derived/biapy-no-aug-zarr/`:
    - dice: `train/label_F.…_Db.…` (no `_Sk`)
    - skel: `train/label_F.…_Db.…_Sk.dilation-1_I` (and matching `val/`)
 4. `squeue -u $USER` — note in-flight `*-train` / raytune controllers; wait or plan `MAX_USER_TRAINS` so Jobs 5–6 can start.

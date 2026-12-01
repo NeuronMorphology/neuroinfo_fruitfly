@@ -40,10 +40,10 @@ is the nnU-Net baseline's, unchanged. Only the encoder initialisation differs.
 | MAE reconstruction check | `nnssl_work_folder/mae_recon_check.py` |
 | Jobs | `sbatch/nnssl/nnssl_{env_install,prep,smoke,pretrain,finetune,predict}_sbatch.sh`, shared `nnssl_common.sh` |
 | Logs / GPU util | `sbatch/nnssl/logs/`, `gpu_log/nnssl/` |
-| nnssl raw | `fisbe/nnssl_raw/Dataset601_FISBeCompletelyMAE/{imagesTr/<case>_c<k>.nii.gz, pretrain_data.json}` |
-| nnssl preprocessed | `fisbe/nnssl_preprocessed/Dataset601_FISBeCompletelyMAE/` (`nnsslPlans_noresample/`, `splits_final.json`) |
+| nnssl raw | `datasets/derived/nnssl_raw/Dataset601_FISBeCompletelyMAE/{imagesTr/<case>_c<k>.nii.gz, pretrain_data.json}` |
+| nnssl preprocessed | `datasets/derived/nnssl_preprocessed/Dataset601_FISBeCompletelyMAE/` (`nnsslPlans_noresample/`, `splits_final.json`) |
 | nnssl results (MAE checkpoints, `recon_check/`) | `metrics/nnssl/nnssl_results/Dataset601_FISBeCompletelyMAE/<trainer>__nnsslPlans__noresample/fold_all/` |
-| nnU-Net preprocessed (private copy of Dataset501 + `ptPlans_dynamic__FISBeMAE.json`) | `fisbe/nnUNet_preprocessed_ssl/Dataset501_FISBeCompletely/` |
+| nnU-Net preprocessed (private copy of Dataset501 + `ptPlans_dynamic__FISBeMAE.json`) | `datasets/derived/nnUNet_preprocessed_ssl/Dataset501_FISBeCompletely/` |
 | Fine-tune results | `metrics/nnssl/nnUNet_results/Dataset501_FISBeCompletely/<FT_TR>__ptPlans_dynamic__FISBeMAE[__from_scratch]__3d_fullres/fold_0/` |
 | Val tuning / test outputs | `metrics/nnunet/{fisbe501_mae_ft,fisbe501_scratch_lr1e-4,fisbe501_scratch_lr3e-4}/` |
 | Web viewer | "nnU-Net" group in the Predictions dropdown (`web/server/services/nnunet_loader.py`, set id `nnunet:<exp>/<setting>`, scores at rm1500; env vars in `web/README.md`) |
@@ -82,7 +82,7 @@ S7 test                   ARM=.. FT_TR=.. EXP=.. sbatch --export=ALL sbatch/nnss
 - Fine-tune trainers live in `nnssl_work_folder/nnunet_trainers/`, **not** `nnunet_work_folder/trainers/`: the 2.8.1
   baseline imports every module in its ext folder and would crash on 2.9-only imports.
 - nnU-Net 2.9 adds a sampling-location store to the preprocessed folder; that is why the fine-tune uses the
-  private copy `fisbe/nnUNet_preprocessed_ssl/` (the original is re-staged by the baseline chain).
+  private copy `datasets/derived/nnUNet_preprocessed_ssl/` (the original is re-staged by the baseline chain).
 - **Never start `nnUNetv2_train_pretrained` with `--c` when there is nothing to resume**: the launcher sets
   `use_pretrained_weights = not (--c or --from_scratch)`, so the MAE weights are silently skipped. The job passes `--c`
   only if `checkpoint_latest` exists, and `FISBeFT.initialize` raises if the plan names weights that will not load.
@@ -190,8 +190,8 @@ B1 recipe on Dataset502), **same 500 volumes** as run 2; compaction: decode outp
 | Item | Job / status |
 |---|---|
 | Decode outputs: `decode_instances.py` now writes (128, 512, 512) chunks; existing `metrics/nnunet/*/*/*/pred/*.zarr` re-chunked by `data_download_methods/rechunk_zarr.py` (lossless, verified, resumable) | 25099767 |
-| `fisbe/himanshu_20x_2k` raw + raw_normalized → (1, 128, 512, 512) chunks (same tool) | 25099768 |
-| Archive old 63x `fisbe/himanshu` → `/archive/wmz2007/misc/fisbe_himanshu_63x_oldlist_2026-11.tar` (dtn011, tar --compare + sha256; **no delete until the user approves the manifest**) | log `/scratch/wmz2007/archive_staging/archive_himanshu63x.log` |
+| `datasets/flylight/himanshu_20x_2k` raw + raw_normalized → (1, 128, 512, 512) chunks (same tool) | 25099768 |
+| Archive old 63x `datasets/flylight/himanshu` → `/archive/wmz2007/misc/fisbe_himanshu_63x_oldlist_2026-11.tar` (dtn011, tar --compare + sha256; **no delete until the user approves the manifest**) | log `/scratch/wmz2007/archive_staging/archive_himanshu63x.log` |
 | nnssl env: + PyAV 19.0.2, h5py 3.16 (`nnssl_env_install_sbatch.sh` step 4) | 25099769 DONE |
 | Option 1 data: Dataset603_FISBeMAE20x12b (`mcfo20x_12bit_to_nnssl.py`: h5j → uint16 nii.gz native; plan `median` spacing 0.44, order 1; same subjects/split as 602) | `nnssl_prep20x12b_sbatch.sh` 25099883 |
 | Option 1 MAE: `FISBeMAE20xCurTrainer_160ep` (160³, batch 8 on 4 GPUs, **50/50 FISBe/20x crop sampling**), SSL_CONFIG=median | pending |

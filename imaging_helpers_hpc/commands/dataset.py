@@ -1,4 +1,4 @@
-"""Inventory and MIP sqf-backed datasets under fisbe/<dataset>."""
+"""Inventory and MIP sqf-backed datasets under datasets/<category>/<dataset>."""
 from __future__ import annotations
 
 import csv
@@ -59,7 +59,7 @@ def iter_zarrs(
     splits: list[str],
     sample: str | None,
 ) -> list[tuple[str, Path]]:
-    """Return (split, zarr_path) under fisbe/<dataset>, optionally one stem."""
+    """Return (split, zarr_path) under datasets/<category>/<dataset>, optionally one stem."""
     root = FisbeDataPaths(data_root=dataset)
     wanted = None
     if sample:

@@ -5,8 +5,8 @@
 # Everything here is overridable from the environment (sbatch --export=ALL,VAR=...).
 #
 # NNUNET_FLAVOR picks the nnU-Net code base:
-#   2.8.1  (default) ./nnUNet v2.8.1 in env/nnunet.ext3, fisbe/nnUNet_preprocessed, metrics/nnunet/nnUNet_results
-#   master           ./nnUNet_ssl (master ced6fd7, 2.9 dev) in env/nnssl.ext3, fisbe/nnUNet_preprocessed_ssl (same
+#   2.8.1  (default) ./nnUNet v2.8.1 in env/nnunet.ext3, datasets/derived/nnUNet_preprocessed, metrics/nnunet/nnUNet_results
+#   master           ./nnUNet_ssl (master ced6fd7, 2.9 dev) in env/nnssl.ext3, datasets/derived/nnUNet_preprocessed_ssl (same
 #                    plans/splits + master's fg_sampling store), metrics/nnunet/nnUNet_results_master.
 #                    Master writes checkpoint_*.safetensors; use ckpt_file to find a checkpoint.
 NNUNET_FLAVOR="${NNUNET_FLAVOR:-2.8.1}"
@@ -17,13 +17,13 @@ case "${NNUNET_FLAVOR}" in
   2.8.1)
     NNUNET_OVERLAY="${NNUNET_OVERLAY:-${REPO_ROOT}/env/nnunet.ext3}"   # conda env nnunet (py3.11, torch 2.8.0, nnunetv2 2.8.1)
     NNUNET_ENV_PREFIX="${NNUNET_ENV_PREFIX:-/ext3/miniforge3/envs/nnunet}"
-    _NN_PP_DEFAULT="${REPO_ROOT}/fisbe/nnUNet_preprocessed"
+    _NN_PP_DEFAULT="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed"
     _NN_RESULTS_DEFAULT="${REPO_ROOT}/metrics/nnunet/nnUNet_results"
     _NN_CACHE_TAG=nnunet ;;
   master)
     NNUNET_OVERLAY="${NNUNET_OVERLAY:-${REPO_ROOT}/env/nnssl.ext3}"    # conda env nnssl (py3.12, torch 2.8.0, nnunetv2 master)
     NNUNET_ENV_PREFIX="${NNUNET_ENV_PREFIX:-/ext3/miniforge3/envs/nnssl}"
-    _NN_PP_DEFAULT="${REPO_ROOT}/fisbe/nnUNet_preprocessed_ssl"
+    _NN_PP_DEFAULT="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed_ssl"
     _NN_RESULTS_DEFAULT="${REPO_ROOT}/metrics/nnunet/nnUNet_results_master"
     _NN_CACHE_TAG=nnunet_master ;;
   *) echo "Error: NNUNET_FLAVOR must be 2.8.1 or master (got '${NNUNET_FLAVOR}')" >&2; exit 1 ;;
@@ -39,7 +39,7 @@ TRAINER="${TRAINER:-nnUNetTrainer_ckpt10}"    # stock nnUNetTrainer + checkpoint
 FOLD="${FOLD:-0}"                             # fold 0 = FISBe completely train(18)/val(5), splits_final.json
 
 # ---- nnU-Net paths (all gitignored) ----
-export nnUNet_raw="${nnUNet_raw:-${REPO_ROOT}/fisbe/nnUNet_raw}"
+export nnUNet_raw="${nnUNet_raw:-${REPO_ROOT}/datasets/derived/nnUNet_raw}"
 export nnUNet_preprocessed="${nnUNet_preprocessed:-${_NN_PP_DEFAULT}}"
 export nnUNet_results="${nnUNet_results:-${_NN_RESULTS_DEFAULT}}"
 export nnUNet_extTrainer="${nnUNet_extTrainer:-${REPO_ROOT}/nnunet_work_folder/trainers}"

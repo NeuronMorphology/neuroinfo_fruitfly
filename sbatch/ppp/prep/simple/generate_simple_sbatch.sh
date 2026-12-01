@@ -4,12 +4,12 @@
 #   sbatch sbatch/ppp/prep/simple/generate_simple_sbatch.sh
 #   DATASET=simple_v1_dry TOTAL=60 SPLITS=40,10,10 PARTS=1 sbatch sbatch/ppp/prep/simple/generate_simple_sbatch.sh
 #
-# Without SLURM_ARRAY_TASK_ID (the plain sbatch above) this job writes fisbe/<DATASET>
+# Without SLURM_ARRAY_TASK_ID (the plain sbatch above) this job writes datasets/synthetic/<DATASET>
 # (train/ and meta/ link into /<DATASET>, loose val/test zarr skeletons, sample list,
-# source_sqf.txt) and links fisbe/fg_points/<DATASET> -> /<DATASET>/fg_points, then submits
+# source_sqf.txt) and links datasets/derived/fg_points/<DATASET> -> /<DATASET>/fg_points, then submits
 # array 0..PARTS-1. Task i renders its share of the indices on $SLURM_TMPDIR (verify on),
 # with every PatchPerPix array, meta sidecars and fg point CSVs inside the image, packs
-# fisbe/sqf/<DATASET>_src/part_<i>.sqf (image root <DATASET>/, mounts at /<DATASET>) and
+# datasets/synthetic/<DATASET>/sqf/part_<i>.sqf (image root <DATASET>/, mounts at /<DATASET>) and
 # verifies the part again through the mount. No prepare_fisbe_for_ppp / pack / fg-points
 # job is needed afterwards: train.py and predict_no_gp.py read the uint8 raw directly.
 #
@@ -55,8 +55,8 @@ OVERWRITE="${OVERWRITE:-0}"
 WORKERS="${WORKERS:-${SLURM_CPUS_PER_TASK:-4}}"
 SIF="/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
 REPO_ROOT="/scratch/wmz2007/neuroinfo_fruitfly"
-DS_DIR="${REPO_ROOT}/fisbe/${DATASET}"
-SRC_DIR="${REPO_ROOT}/fisbe/sqf/${DATASET}_src"
+DS_DIR="${REPO_ROOT}/datasets/synthetic/${DATASET}"
+SRC_DIR="${DS_DIR}/sqf"
 
 if ! [[ "${DATASET}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
   echo "DATASET is not a usable folder name: ${DATASET}" >&2
@@ -98,7 +98,7 @@ if [[ -z "${SLURM_ARRAY_TASK_ID:-}" ]]; then
   [[ "${OVERWRITE}" == "1" ]] && skel_extra="--overwrite"
   in_container -- "python -u -m synthetic.simple_tubes.generate skeleton \
       --dataset-dir ${DS_DIR} --dataset ${DATASET} --splits ${SPLITS} \
-      --fg-dir ${REPO_ROOT}/fisbe/fg_points/${DATASET} \
+      --fg-dir ${REPO_ROOT}/datasets/derived/fg_points/${DATASET} \
       --sources ${PART_SQFS[*]} ${skel_extra}"
   echo "Submitting array 0-$((PARTS - 1)) for ${TOTAL} samples (${SPLITS})"
   # SPLITS holds commas, which --export=VAR=... would split, so export and pass ALL.

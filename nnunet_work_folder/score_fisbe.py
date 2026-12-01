@@ -10,7 +10,7 @@ report both aggregates used in this repo:
 Predictions: <pred-dir>/<sample>.zarr | .hdf | .tif/.tiff, integer label map [Z,Y,X] (0 = background),
 same Z,Y,X as GT (evalinstseg silently centre-crops on a full mismatch, so shapes are asserted here).
 Run inside env/evaluate.ext3 (conda env evalinstseg):
-  python nnunet_work_folder/score_fisbe.py --pred-dir <dir> --gt-dir fisbe/completely/test \
+  python nnunet_work_folder/score_fisbe.py --pred-dir <dir> --gt-dir datasets/fisbe/completely/test \
       --rm 1500 --out-dir <dir>/eval_rm1500 --workers 7
 Writes <out-dir>/fisbe_summary_rm<rm>.csv (per sample + MEAN + POOLED rows).
 """
@@ -66,7 +66,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--pred-dir", required=True)
     p.add_argument("--pred-key", default="volumes/pred_instance", help="zarr/hdf key (ignored for tif)")
-    p.add_argument("--gt-dir", default="fisbe/completely/test")
+    p.add_argument("--gt-dir", default="datasets/fisbe/completely/test")
     p.add_argument("--gt-key", default="volumes/gt_instances")  # PPP uses gt_instances_rm_5 (identical values)
     p.add_argument("--rm", type=int, default=1500, help="remove_small_components: labels <= rm voxels dropped "
                                                         "(PPP best run: 1500; BiaPy: 500; --app flylight: 800)")

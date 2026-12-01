@@ -28,7 +28,7 @@ def get_args():
         default=None,
         type=str,
         help="GT folder of {stem}.zarr volumes (absolute, or relative to the repo root). "
-        "Default: fisbe/completely/{split}. For synth: fisbe/1k_v1_u8/test "
+        "Default: datasets/fisbe/completely/{split}. For synth: datasets/synthetic/1k_v1_u8/test "
         "(needs the 1k_v1_u8.sqf overlay mounted).",
     )
     parser.add_argument(
@@ -85,7 +85,7 @@ def main(args:argparse.Namespace):
     config_name = args.config_name
     job_name = args.job_name
     run_id = args.run_id
-    gt_root = ROOT_DIR / (args.gt_root or f"fisbe/completely/{args.split}")
+    gt_root = ROOT_DIR / (args.gt_root or f"datasets/fisbe/completely/{args.split}")
     print(f"gt_root: {gt_root}")
 
     print(f"config_name: {config_name}")

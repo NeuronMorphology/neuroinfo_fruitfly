@@ -1,4 +1,4 @@
-# Exp3/Exp2-stage1: pretrain on 1k_v1_u8, 40 epochs. Train with SRC_ROOT=fisbe/biapy-1k_v1_u8-zarr (staged-synth-training experiment; guide: md_guides/biapy/biapy_synth_training.md)
+# Exp3/Exp2-stage1: pretrain on 1k_v1_u8, 40 epochs. Train with SRC_ROOT=datasets/derived/biapy-1k_v1_u8-zarr (staged-synth-training experiment; guide: md_guides/biapy/biapy_synth_training.md)
 SYSTEM:
   NUM_CPUS: 12
   NUM_WORKERS: 12
@@ -27,21 +27,21 @@ PROBLEM:
 DATA:
   PATCH_SIZE: (80, 128, 128, 3)
   TRAIN:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/train/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/train/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/train/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   VAL:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/val/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/val/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/val/label
     FROM_TRAIN: false
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   TEST:
-    PATH: fisbe/biapy-1k_v1_u8-zarr/test_remaining_b/raw
-    GT_PATH: fisbe/biapy-1k_v1_u8-zarr/test_remaining_b/label
+    PATH: datasets/derived/biapy-1k_v1_u8-zarr/test_remaining_b/raw
+    GT_PATH: datasets/derived/biapy-1k_v1_u8-zarr/test_remaining_b/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false

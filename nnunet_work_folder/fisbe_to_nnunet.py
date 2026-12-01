@@ -20,7 +20,7 @@ Spacing : 0.44 um isotropic (FISBe paper sec. 2.1; the zarrs carry no spacing). 
           which would make nnU-Net resample by 2.27x per axis -> every image folder gets sidecars.
 
 Usage (inside env/nnunet.ext3, see sbatch/nnunet/nnunet_prep_sbatch.sh):
-  python nnunet_work_folder/fisbe_to_nnunet.py --fisbe fisbe/completely \
+  python nnunet_work_folder/fisbe_to_nnunet.py --fisbe datasets/fisbe/completely \
       --out "$nnUNet_raw/Dataset501_FISBeCompletely" --workers 8
   --crop Z Y X  : smoke test only, centre a crop on an overlap/multi-instance voxel.
   --contact-radius r : contact = neuron voxel within r voxels (26-connected / Chebyshev) of a different instance.
@@ -139,7 +139,7 @@ def check_folder(folder, names, n_channels):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--fisbe', required=True, help='e.g. fisbe/completely (contains train/ val/ test/)')
+    p.add_argument('--fisbe', required=True, help='e.g. datasets/fisbe/completely (contains train/ val/ test/)')
     p.add_argument('--out', required=True, help='$nnUNet_raw/DatasetXXX_Name')
     p.add_argument('--train', default='train')
     p.add_argument('--val', default='val')

@@ -28,21 +28,21 @@ PROBLEM:
 DATA:
   PATCH_SIZE: (80, 128, 128, 3)
   TRAIN:
-    PATH: fisbe/biapy-no-aug-zarr/train/raw
-    GT_PATH: fisbe/biapy-no-aug-zarr/train/label
+    PATH: datasets/derived/biapy-no-aug-zarr/train/raw
+    GT_PATH: datasets/derived/biapy-no-aug-zarr/train/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   VAL:
-    PATH: fisbe/biapy-no-aug-zarr/val/raw
-    GT_PATH: fisbe/biapy-no-aug-zarr/val/label
+    PATH: datasets/derived/biapy-no-aug-zarr/val/raw
+    GT_PATH: datasets/derived/biapy-no-aug-zarr/val/label
     FROM_TRAIN: false
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: false
   TEST:
-    PATH: fisbe/biapy-no-aug-zarr/test/raw
-    GT_PATH: fisbe/biapy-no-aug-zarr/test/label
+    PATH: datasets/derived/biapy-no-aug-zarr/test/raw
+    GT_PATH: datasets/derived/biapy-no-aug-zarr/test/label
     INPUT_IMG_AXES_ORDER: ZYXC
     INPUT_MASK_AXES_ORDER: ZYXC
     IN_MEMORY: true

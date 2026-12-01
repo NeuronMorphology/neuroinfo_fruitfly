@@ -9,7 +9,7 @@
 set -e
 module purge
 # >>>> Set Job Config >>>>
-output_dir="fisbe/${SLURM_JOB_NAME}"
+output_dir="datasets/derived/${SLURM_JOB_NAME}"
 # <<<< Set Job Config <<<<
 
 echo "Output Data to $output_dir"

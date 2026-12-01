@@ -1,6 +1,6 @@
 """Check simple_v1 zarrs against the invariants in plan §6.
 
-  python -m synthetic.simple_tubes.verify fisbe/simple_v1 --meta-dir fisbe/simple_v1/meta
+  python -m synthetic.simple_tubes.verify datasets/synthetic/simple_v1 --meta-dir datasets/synthetic/simple_v1/meta
   python -m synthetic.simple_tubes.verify <one>.zarr --regen      # also re-render and compare
 
 A path can be one .zarr, a split dir, or a dataset dir (searched two levels deep).

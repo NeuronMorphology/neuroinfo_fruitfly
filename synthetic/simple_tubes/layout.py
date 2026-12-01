@@ -50,7 +50,7 @@ def zarr_relpath(index: int, counts=DEFAULT_SPLIT_COUNTS) -> str:
 
 def sample_list_text(counts=DEFAULT_SPLIT_COUNTS, dataset=DATASET, section=1,
                      max_train=None) -> str:
-    """sample_list_per_split.txt in the format of fisbe/1k_v1.1. max_train limits the
+    """sample_list_per_split.txt in the format of datasets/synthetic/1k_v1.1. max_train limits the
     train names listed (the shared eval/viewer list need not carry 50k names)."""
     lines = [f"({section}) samples for {dataset}:"]
     start = 0
@@ -81,7 +81,7 @@ def _link(link, target, overwrite):
 
 def write_skeleton(dataset_dir: str, counts=DEFAULT_SPLIT_COUNTS, mount=MOUNT,
                    dataset=DATASET, overwrite=False, fg_dir=None) -> int:
-    """Lay out fisbe/<dataset> for a dataset whose zarrs live in SquashFS parts mounted
+    """Lay out datasets/synthetic/<dataset> for a dataset whose zarrs live in SquashFS parts mounted
     at `mount` (listed in <dataset_dir>/source_sqf.txt). Returns the loose zarrs written.
 
     - train/          -> symlink to <mount>/train. Overlay mounts merge the parts, so the
@@ -90,7 +90,7 @@ def write_skeleton(dataset_dir: str, counts=DEFAULT_SPLIT_COUNTS, mount=MOUNT,
     - val/, test/     loose zarr skeletons whose volumes/<array> link into <mount>, so
                          host-side tools (ppp_submit_test.sh) can list them.
     - meta/           -> symlink to <mount>/meta
-    - fg_dir          -> symlink to <mount>/fg_points (e.g. fisbe/fg_points/<dataset>)
+    - fg_dir          -> symlink to <mount>/fg_points (e.g. datasets/derived/fg_points/<dataset>)
     """
     os.makedirs(dataset_dir, exist_ok=True)
     written = 0

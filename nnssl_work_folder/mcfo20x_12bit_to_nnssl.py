@@ -66,7 +66,7 @@ def convert_one(job):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--selection", default=None, help="default: $nnssl_raw/Dataset602_FISBeMAE20x/selected_20x_volumes.tsv")
-    p.add_argument("--zarr-root", default="fisbe/himanshu_20x_2k/test")
+    p.add_argument("--zarr-root", default="datasets/flylight/himanshu_20x_2k/test")
     p.add_argument("--downloads", default="downloads")
     p.add_argument("--fisbe-dataset", default="Dataset601_FISBeCompletelyMAE")
     p.add_argument("--ref-splits", default=None, help="default: $nnssl_preprocessed/Dataset602_FISBeMAE20x/splits_final.json")

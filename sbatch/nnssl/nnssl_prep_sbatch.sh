@@ -12,7 +12,7 @@
 #  1) nnssl raw: FISBe completely train+val (23 cases x 3 MCFO channels = 69 single-channel .nii.gz images)
 #     + pretrain_data.json + splits_final.json (fold-0 split by subject)   [nnssl_work_folder/fisbe_to_nnssl.py]
 #  2) nnssl_plan_and_preprocess -c noresample (fingerprint, plans, z-score, blosc2)
-#  3) a private copy of fisbe/nnUNet_preprocessed/Dataset501_FISBeCompletely -> fisbe/nnUNet_preprocessed_ssl/
+#  3) a private copy of datasets/derived/nnUNet_preprocessed/Dataset501_FISBeCompletely -> datasets/derived/nnUNet_preprocessed_ssl/
 #     (nnU-Net 2.9 adds files to the preprocessed folder; the 2.8.1 baseline chain re-stages the original)
 # Idempotent: finished steps are skipped. Submit from repo root:
 #   sbatch sbatch/nnssl/nnssl_prep_sbatch.sh
@@ -25,7 +25,7 @@ NP="${NP:-8}"
 
 SSL_RAW="${nnssl_raw}/${SSL_DATASET_NAME}"
 SSL_PP="${nnssl_preprocessed}/${SSL_DATASET_NAME}"
-SRC_PP="${REPO_ROOT}/fisbe/nnUNet_preprocessed/${DATASET_NAME}"
+SRC_PP="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed/${DATASET_NAME}"
 
 echo "=== 1) convert $(date) ==="
 nnssl_exec "python -u nnssl_work_folder/fisbe_to_nnssl.py --dataset ${SSL_DATASET_NAME} --workers ${NP}"

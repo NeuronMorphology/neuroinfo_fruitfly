@@ -9,7 +9,7 @@
 #SBATCH --error=sbatch/nnssl/logs/%x-%j.err
 
 # Fix B step 2 (CPU): preprocess the chosen wide-contact dataset for nnU-Net 2.9 (env/nnssl.ext3) into the private
-# fisbe/nnUNet_preprocessed_ssl tree, reusing Dataset501's ResEnc-L plan unchanged (same images, spacing, patch).
+# datasets/derived/nnUNet_preprocessed_ssl tree, reusing Dataset501's ResEnc-L plan unchanged (same images, spacing, patch).
 #   plans:        nnUNetv2_move_plans_between_datasets 501 -> 50<r> (nnUNetResEncUNetLPlans)
 #   fingerprint:  copied from 501 (identical images and identical neuron foreground; only the contact label differs)
 #   splits:       raw splits_final.json (FISBe fold 0)

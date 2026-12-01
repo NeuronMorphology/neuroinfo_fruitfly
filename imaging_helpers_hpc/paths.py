@@ -24,10 +24,25 @@ class BiapyDataPaths:
         self.per_image_instances = self.result_root / "per_image_instances"
         self.watershed = self.result_root / "watershed"
 
+DATASET_CATEGORIES = ('fisbe', 'synthetic', 'flylight')
+
+
+def dataset_dir(name: str | Path, project_root: str | Path = './') -> Path:
+    """datasets/<category>/<name> for a dataset name (unique across categories; see datasets/README.md).
+
+    Falls back to datasets/fisbe/<name> when no category holds it yet.
+    """
+    base = Path(project_root) / 'datasets'
+    for category in DATASET_CATEGORIES:
+        if (base / category / name).is_dir():
+            return base / category / name
+    return base / 'fisbe' / name
+
+
 class FisbeDataPaths:
     def __init__(self, project_root:str | Path = './', data_root: str | Path = 'completely'):
-        # Zarr to Tiff converted input files for training BiaPy model
-        self.root = Path(project_root) / 'fisbe' / data_root
+        # data_root is a dataset name, resolved under datasets/{fisbe,synthetic,flylight}/
+        self.root = dataset_dir(data_root, project_root)
         
         self.test_dir = self.root / 'test'
         self.train_dir = self.root / 'train'

@@ -7,9 +7,9 @@ Run from the repo root:
       --meta-out $SLURM_TMPDIR/simple_v1/meta --fg-out $SLURM_TMPDIR/simple_v1/fg_points \
       --confetti-splits val,test --start 0 --count 250 --workers 16 --verify
 
-  # fisbe/<dataset> tree + sample list (links resolve once the parts are mounted)
-  python -m synthetic.simple_tubes.generate skeleton --dataset-dir fisbe/simple_v1 \
-      --fg-dir fisbe/fg_points/simple_v1
+  # datasets/synthetic/<dataset> tree + sample list (links resolve once the parts are mounted)
+  python -m synthetic.simple_tubes.generate skeleton --dataset-dir datasets/synthetic/simple_v1 \
+      --fg-dir datasets/derived/fg_points/simple_v1
 
   # custom parameters, e.g. a preset saved from the web viewer's Synthetic tab
   python -m synthetic.simple_tubes.generate render --params-json \
@@ -381,13 +381,13 @@ def main(argv=None):
     r.add_argument("--verify", action="store_true", help="run verify.py checks on each zarr")
     r.set_defaults(func=cmd_render)
 
-    s = sub.add_parser("skeleton", help="write the fisbe/<dataset> tree + sample list")
-    s.add_argument("--dataset-dir", required=True, help="e.g. fisbe/simple_v1")
+    s = sub.add_parser("skeleton", help="write the datasets/synthetic/<dataset> tree + sample list")
+    s.add_argument("--dataset-dir", required=True, help="e.g. datasets/synthetic/simple_v1")
     s.add_argument("--splits", default="800,100,100")
     s.add_argument("--dataset", default=layout.DATASET, help="name in the sample list header")
     s.add_argument("--mount", default=None, help="where the parts mount (default /<dataset>)")
     s.add_argument("--fg-dir", default=None,
-                   help="fg points dir to link into the image, e.g. fisbe/fg_points/simple_v1")
+                   help="fg points dir to link into the image, e.g. datasets/derived/fg_points/simple_v1")
     s.add_argument("--sources", nargs="*", default=None,
                    help="SquashFS parts to list in source_sqf.txt")
     s.add_argument("--overwrite", action="store_true", help="replace links with other targets")

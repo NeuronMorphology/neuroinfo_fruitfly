@@ -15,7 +15,7 @@ select:
 download:
   dir: downloads
 convert:
-  out: fisbe/mcfo20x_vnc_1k/test
+  out: datasets/flylight/mcfo20x_vnc_1k/test
   format: zarr
   bits: 8
   normalize: {method: clip, clipmax: 1500}

@@ -13,7 +13,7 @@ select:
 download:
   dir: downloads
 convert:
-  out: fisbe/himanshu_20x/test
+  out: datasets/flylight/himanshu_20x/test
   format: zarr
   bits: 12                                  # raw uint16, as built
   normalize: {method: clip, clipmax: 1500}  # volumes/raw_normalized float16, what PatchPerPix reads

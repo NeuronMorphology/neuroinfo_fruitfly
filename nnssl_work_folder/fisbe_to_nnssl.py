@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the nnssl MAE pre-training dataset from FISBe *completely* train+val (no labels, no test).
 
-Source: the nnU-Net raw images of Dataset501 (fisbe/nnUNet_raw/Dataset501_FISBeCompletely/imagesTr,
+Source: the nnU-Net raw images of Dataset501 (datasets/derived/nnUNet_raw/Dataset501_FISBeCompletely/imagesTr,
 <case>_000{0,1,2}.tif = the 3 MCFO channels, uint16, ZYX, 0.44 um isotropic per <case>.json).
 imagesTr holds exactly the 18 train + 5 val cases; test cases live in imagesTs and are never read.
 
@@ -49,8 +49,8 @@ def convert_one(job):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--images", default="fisbe/nnUNet_raw/Dataset501_FISBeCompletely/imagesTr")
-    p.add_argument("--splits", default="fisbe/nnUNet_preprocessed/Dataset501_FISBeCompletely/splits_final.json",
+    p.add_argument("--images", default="datasets/derived/nnUNet_raw/Dataset501_FISBeCompletely/imagesTr")
+    p.add_argument("--splits", default="datasets/derived/nnUNet_preprocessed/Dataset501_FISBeCompletely/splits_final.json",
                    help="nnU-Net splits_final.json; fold --fold gives the train/val subjects")
     p.add_argument("--fold", type=int, default=0)
     p.add_argument("--dataset", default="Dataset601_FISBeCompletelyMAE")

@@ -17,7 +17,7 @@ download:
   dir: downloads
   parallel: 4
 convert:
-  out: fisbe/himanshu_20x_2k/test
+  out: datasets/flylight/himanshu_20x_2k/test
   format: zarr
   bits: 8                                   # uint8 min(raw >> 4, 255)
   normalize: {method: clip, clipmax: 1500}

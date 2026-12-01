@@ -18,11 +18,11 @@ config per set in `data_download_methods/configs/`, receipts in `data_download_m
 
 | Name | Path | Source images | Voxel size (x × y × z µm) | Lines | Used by |
 |---|---|---|---|---|---|
-| **`himanshu_20x_2k`** | `fisbe/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 90k files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), chunks (1, ≤128, 512, 512) | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
-| `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `fisbe/<name>/test` (1000 zarrs each; VNC 265 GB / 165k files, brain 352 GB / 150k files) | as `himanshu_20x_2k`, chunks (1,128,256,256) | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
-| **`himanshu_20x`** (current) | `fisbe/himanshu_20x/test` (20 zarrs, 7.0 GB) | 20x unaligned h5j, native grid | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
-| `himanshu` | `fisbe/himanshu/test` (46 GB) | 63x unaligned h5j, native grid | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
-| `himanshu_r044` | `fisbe/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (old `resample_himanshu_zarr.py`; now `convert.voxel_size_um: 0.44`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
+| **`himanshu_20x_2k`** | `datasets/flylight/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 90k files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), chunks (1, ≤128, 512, 512) | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
+| `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `datasets/flylight/<name>/test` (1000 zarrs each; VNC 265 GB / 165k files, brain 352 GB / 150k files) | as `himanshu_20x_2k`, chunks (1,128,256,256) | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
+| **`himanshu_20x`** (current) | `datasets/flylight/himanshu_20x/test` (20 zarrs, 7.0 GB) | 20x unaligned h5j, native grid | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
+| `himanshu` | `datasets/flylight/himanshu/test` (46 GB) | 63x unaligned h5j, native grid | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
+| `himanshu_r044` | `datasets/flylight/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (old `resample_himanshu_zarr.py`; now `convert.voxel_size_um: 0.44`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
 
 Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests of the builds before
 2026-12-01 are in `downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).
@@ -41,7 +41,7 @@ f_brain cell would change too.
 
 | Item | Value |
 |---|---|
-| Path | `fisbe/<name>/test/<stem>.zarr`, `<stem>` = h5j name minus `_stack.h5j` (e.g. `SS02195-20160603_20_E3-f-20x-brain-Split_GAL4-unaligned`) |
+| Path | `datasets/flylight/<name>/test/<stem>.zarr`, `<stem>` = h5j name minus `_stack.h5j` (e.g. `SS02195-20160603_20_E3-f-20x-brain-Split_GAL4-unaligned`) |
 | `volumes/raw` | uint16, CZYX, exactly 3 channels (the 3 MCFO signal channels; the reference channel is dropped), chunks (1, 64, 64, 64), Blosc zstd. **`himanshu_20x_2k`:** uint8 `min(raw >> 4, 255)` (root attr `raw_u8_shift = 4`), chunks (1, 128, 128, 128) at build, rechunked in place to (1, ≤128, 512, 512) on 2026-11-29 (`data_download_methods/rechunk_zarr.py`, job 25099768: 1,227,280 → 90,080 files) |
 | `volumes/raw_normalized` | float16, `clip(raw, 0, 1500) / 1500` (lossless for the 1500 levels), always from the 12-bit data (also for the uint8-raw set) |
 | Root attrs | `voxel_size_um` [vx, vy, vz] (from the h5j `voxel_size` attr), `publishing_name`, `image_id`, `release`, `slide_code`, `objective`, `area`, `stack`, `source_s3_key`, `voxel_size_source`, `alignment_space`. `flylight-mcfo` adds `sex`, `bits`, `raw_value_max`, `normalization` (method + parameters) and, when it resamples, `source_voxel_size_um`, `effective_voxel_size_um`, `source_shape`, `resampled_from`, `resample_method` |

@@ -20,7 +20,7 @@ disagree, the code wins, then this guide.
 | Brightness | base level U{3..15} per neuron, ±2 per branch, drift along the cable, clipped to 1–15 |
 | Thickness | root radius log-uniform 1.0–5.0 voxels, taper 0–50 %, floor 1.0 |
 | Splits | 50,000 train / 100 val / 100 test (`tube_00000` … `tube_50199`) |
-| Storage | 20 SquashFS parts in `fisbe/sqf/simple_v2_src/`, 141 GB, ~2.8 MB per sample |
+| Storage | 20 SquashFS parts in `datasets/synthetic/simple_v2/sqf/`, 141 GB, ~2.8 MB per sample |
 | Code | `synthetic/simple_tubes/` with `--preset simple_v2` (`generate.py PRESETS`) |
 | Build job | `sbatch/ppp/prep/simple/generate_simple_sbatch.sh` with `DATASET=simple_v2` (CPU only) |
 | Training config | `setup01/configs/exp/dsexp/dsexp_simple_v2.toml` |
@@ -62,9 +62,9 @@ Identical to v1 §1, except that every render call passes `--preset simple_v2`:
 
 ```
 generate_simple_sbatch.sh  (DATASET=simple_v2; PRESET defaults to DATASET)
- ├─ generate skeleton  → fisbe/simple_v2/   (train/ & meta/ links, loose val/test zarrs,
+ ├─ generate skeleton  → datasets/synthetic/simple_v2/   (train/ & meta/ links, loose val/test zarrs,
  │                       sample_list_per_split.txt, source_sqf.txt)
- │                       fisbe/fg_points/simple_v2 -> /simple_v2/fg_points
+ │                       datasets/derived/fg_points/simple_v2 -> /simple_v2/fg_points
  └─ sbatch --array=0-19  (one task per part, 2,510 samples each)
       ├─ generate render --preset simple_v2 --verify   on $SLURM_TMPDIR, 16 workers
       │    per sample:  seed → neuron trees (v2 geometry) → rasterise, keeping each voxel's
@@ -73,9 +73,9 @@ generate_simple_sbatch.sh  (DATASET=simple_v2; PRESET defaults to DATASET)
       │                 → zarr with every PPP array + meta + fg-point CSV → verify_zarr()
       ├─ mksquashfs  → part_<i>.tmp.sqf     (image root simple_v2/)
       ├─ verify again through the mounted image
-      └─ mv → fisbe/sqf/simple_v2_src/part_<i>.sqf
+      └─ mv → datasets/synthetic/simple_v2/sqf/part_<i>.sqf
 
-training (ppp_job.sh mounts the parts from fisbe/simple_v2/source_sqf.txt)
+training (ppp_job.sh mounts the parts from datasets/synthetic/simple_v2/source_sqf.txt)
  └─ train.py: uint8 raw → gp.Normalize(1/15) → GPU confetti each step (allowlist simple_v2)
 ```
 
@@ -225,11 +225,11 @@ the same as in v1 §4. The differences:
 - On disk, as v1 §4.3 with `simple_v2` substituted:
 
 ```
-fisbe/sqf/simple_v2_src/part_{0..19}.sqf     image root simple_v2/ → mounts at /simple_v2
-fisbe/simple_v2/                             train -> /simple_v2/train, meta -> /simple_v2/meta,
+datasets/synthetic/simple_v2/sqf/part_{0..19}.sqf     image root simple_v2/ → mounts at /simple_v2
+datasets/synthetic/simple_v2/                             train -> /simple_v2/train, meta -> /simple_v2/meta,
                                              loose val/ & test/ skeletons, sample_list_per_split.txt,
                                              source_sqf.txt (the 20 parts, read by ppp_job.sh)
-fisbe/fg_points/simple_v2 -> /simple_v2/fg_points
+datasets/derived/fg_points/simple_v2 -> /simple_v2/fg_points
 ```
 
 Section `(10)` of `evaluate-instance-segmentation/assets/sample_list_per_split.txt` lists the first
@@ -267,7 +267,7 @@ DATASET=simple_v2_dry PRESET=simple_v2 TOTAL=60 SPLITS=40,10,10 PARTS=1 \
 
 `PRESET` defaults to `DATASET`, so **a dry-run name needs `PRESET=simple_v2`**. Without it, every
 array task fails at argument parsing, because `simple_v2_dry` is not a preset. Delete
-`fisbe/simple_v2_dry`, `fisbe/sqf/simple_v2_dry_src` and `fisbe/fg_points/simple_v2_dry` afterwards.
+`datasets/synthetic/simple_v2_dry`, `datasets/synthetic/simple_v2_dry/sqf` and `datasets/derived/fg_points/simple_v2_dry` afterwards.
 
 ### 5.3 Full build (as run)
 
@@ -283,11 +283,11 @@ partition `cs`, 16 CPUs, 96 GB, 8 h.
 
 ### 5.4 Inspecting, verifying and regenerating
 
-Mount the parts listed in `fisbe/simple_v2/source_sqf.txt` (all 20 for train; `part_19` alone holds
+Mount the parts listed in `datasets/synthetic/simple_v2/source_sqf.txt` (all 20 for train; `part_19` alone holds
 val/test), as in v1 §2.5:
 
 ```bash
-OVL=$(grep -v '^#' fisbe/simple_v2/source_sqf.txt | sed 's/^/--overlay /; s/$/:ro/' | tr '\n' ' ')
+OVL=$(grep -v '^#' datasets/synthetic/simple_v2/source_sqf.txt | sed 's/^/--overlay /; s/$/:ro/' | tr '\n' ' ')
 singularity exec $OVL --overlay env/ppp.ext3:ro $SIF /bin/bash -c \
   'source /ext3/env.sh; conda activate ppp; cd /scratch/wmz2007/neuroinfo_fruitfly; <command>'
 ```

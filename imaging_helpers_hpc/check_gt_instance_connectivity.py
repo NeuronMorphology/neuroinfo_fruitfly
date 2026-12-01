@@ -104,15 +104,15 @@ def print_summary(rows: list[dict]) -> list[dict]:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Check each volumes/gt_instances channel in fisbe/completely "
+            "Check each volumes/gt_instances channel in datasets/fisbe/completely "
             "for a single 26-connected component."
         )
     )
     parser.add_argument(
         "--fisbe-root",
         type=Path,
-        default=Path("fisbe/completely"),
-        help="Root containing train/val/test zarr dirs (default: fisbe/completely)",
+        default=Path("datasets/fisbe/completely"),
+        help="Root containing train/val/test zarr dirs (default: datasets/fisbe/completely)",
     )
     parser.add_argument(
         "--splits",

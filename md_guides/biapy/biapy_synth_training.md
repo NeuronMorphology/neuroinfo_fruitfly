@@ -66,7 +66,7 @@ validation, and test-time slack. Everything below is sized against that number.
 
 Goal: the reference number for completely test.
 
-- **Config:** copy of the winner, unchanged data paths (`fisbe/biapy-no-aug-zarr`). Name it
+- **Config:** copy of the winner, unchanged data paths (`datasets/derived/biapy-no-aug-zarr`). Name it
   `biapy-exp1-baseline-completely.yaml` (job name = YAML stem, so outputs go to a clean
   `metrics/biapy/biapy-exp1-baseline-completely/`).
 - **Budget:** full 240 epochs is ~84k iters, ~23.5 h plus ~11 min staging. That is too close to the 24 h
@@ -75,7 +75,7 @@ Goal: the reference number for completely test.
     *unmeasured*, so run a 3-epoch speed probe first), keep 240 epochs.
   - (b) Keep L40S and set `TRAIN.EPOCHS: 200` (~19.5 h). Also confirm the earlier short runs
     (e.g. the 40-epoch raytune trials) are not the config you actually want to compare against.
-- **Preprocessing:** `fisbe/biapy-no-aug-zarr` already has the `label_F…_Sk*_I` caches (the 1k run staged them
+- **Preprocessing:** `datasets/derived/biapy-no-aug-zarr` already has the `label_F…_Sk*_I` caches (the 1k run staged them
   fine), so **skip preprocessing**.
 - **Commands (repo root):**
 
@@ -140,14 +140,14 @@ Not worth doing: more dataloader workers (GPU already saturated), moving data to
 
 ### 3.3 Preprocessing and data
 
-- `fisbe/biapy-1k_v1_u8-zarr/{train,val}` and the `label_F…_Sk*_I` caches **already exist** (train/val dirs show
+- `datasets/derived/biapy-1k_v1_u8-zarr/{train,val}` and the `label_F…_Sk*_I` caches **already exist** (train/val dirs show
   the cache folder). Test has no cache (not needed for inference).
 - The prep script is `sbatch/biapy/biapy_prep_1k_sbatch.sh`; it uses `--unique-ids`, so the binary-mask issue is
   already handled for 1k. Do not re-run it.
 - Train with `SRC_ROOT` pointed at the 1k tree. The sbatch now takes it from the environment:
 
   ```bash
-  SRC_ROOT=fisbe/biapy-1k_v1_u8-zarr \
+  SRC_ROOT=datasets/derived/biapy-1k_v1_u8-zarr \
     ./sbatch/biapy/biapy-py_sbatch_chain.sh biapy-exp3-pretrain-1k train test
   ```
 
@@ -159,8 +159,8 @@ Not worth doing: more dataloader workers (GPU already saturated), moving data to
 
 ### 3.4 Scoring the 1k test split
 
-`biapy_eval.py` always reads GT from `fisbe/completely/{split}`, so it cannot score this. Needs a small change
-or a wrapper: GT folder `fisbe/1k_v1_u8/test`, key `volumes/gt_instances`, and the container must mount
+`biapy_eval.py` always reads GT from `datasets/fisbe/completely/{split}`, so it cannot score this. Needs a small change
+or a wrapper: GT folder `datasets/synthetic/1k_v1_u8/test`, key `volumes/gt_instances`, and the container must mount
 `/scratch/vh2308/data/synth_MCFO/1k_v1_u8.sqf:ro`, because those arrays are symlinks into the SquashFS. Plan
 this as a task before the test job finishes, not after.
 
@@ -201,7 +201,7 @@ The Exp3 pretrain run, unchanged. Do not take checkpoints from the old timed-out
   `LR: 1e-4` (about 3x lower), `EPOCHS: 60-80` (~21-28k iters, ~6-8 h), `WARMUP_COSINE_DECAY_EPOCHS: 5`,
   `MIN_LR` unchanged. Because the budget is small, you can afford a **2-point LR sweep** (3.3e-5 and 1e-4) as two
   parallel jobs; they use different job names so there is no checkpoint collision.
-- **Disk/data:** `SRC_ROOT` must stay at the default completely tree (`fisbe/biapy-no-aug-zarr`). Do not export
+- **Disk/data:** `SRC_ROOT` must stay at the default completely tree (`datasets/derived/biapy-no-aug-zarr`). Do not export
   the 1k value from the previous step.
 - **Checkpoint safety:** `PATHS.CHECKPOINT_FILE` is read-only. Do not hardlink the pretrain file onto the
   fine-tune job's own `…_0-checkpoint-best.pth`; they would share an inode and the pretrain checkpoint would be
@@ -219,7 +219,7 @@ Two separate test jobs, because a test run reads one `DATA.TEST` from the YAML:
 1. **completely test:** a copy of the fine-tune YAML named `…-test-completely.yaml` with
    `PATHS.CHECKPOINT_FILE` **removed** (otherwise the test job loads the pretrain weights, since
    `CHECKPOINT_FILE` takes priority over the job directory). Submit with `-j biapy-exp2-finetune-completely -r 0`.
-2. **1k test (forgetting check):** a copy with `DATA.TEST` on `fisbe/biapy-1k_v1_u8-zarr/test`
+2. **1k test (forgetting check):** a copy with `DATA.TEST` on `datasets/derived/biapy-1k_v1_u8-zarr/test`
    (`IN_MEMORY: false`), same `-j … -r 0`, but with a distinct output name so the TIFFs don't overwrite
    the completely test. Use a different `-r` (e.g. `1k_test`) and hardlink the checkpoint to
    `{job}_1k_test-checkpoint-best.pth` after the fine-tune has exited.
@@ -281,5 +281,5 @@ use the hardlink approach from `biapy_1k_v1_u8.md` section 6 (new run id, same j
 - [ ] Exp2 YAML: lower LR/epochs, `CHECKPOINT_FILE` on the pretrain checkpoint, `SRC_ROOT` left at completely.
 - [ ] Test YAMLs for Exp2 have no `CHECKPOINT_FILE`; one for completely test, one for 1k test.
 - [ ] Normalization is explicit and identical in all YAMLs.
-- [ ] 1k test scorer mounts the SquashFS and reads `fisbe/1k_v1_u8/test`.
+- [ ] 1k test scorer mounts the SquashFS and reads `datasets/synthetic/1k_v1_u8/test`.
 - [ ] Per-volume results table for the three arms on completely test.

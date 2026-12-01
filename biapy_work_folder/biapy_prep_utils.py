@@ -34,7 +34,7 @@ def get_args():
     parser.add_argument(
         "-i",
         "--input-dir",
-        default="fisbe/completely",
+        default="datasets/fisbe/completely",
         help="Root directory containing train/test/val zarr splits",
     )
 
