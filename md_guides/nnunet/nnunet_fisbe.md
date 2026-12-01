@@ -185,8 +185,9 @@ sbatch scripts to the nnssl overlay, `fisbe/nnUNet_preprocessed_ssl` (identical 
 | Step | Job / status |
 |---|---|
 | Option 1 predict / decode-eval / compare | DONE 2026-11-30: 25248721 (L40S, 22 min) / 25248722 / 25248724. Probabilities: max abs diff ≤ 6.5e-3 (float16), mean ≤ 1.8e-8, fg flips at t 0.3 ≤ 5e-8 of voxels. Scores `final_cc_t03` **identical** to 2.8.1 at rm1500 (S 0.5924 mean / 0.5024 pooled, avF1 0.6285, FS 2, FM 7, nPred 26), rm500 and rm800 → master reproduces the baseline |
-| Option 2 train chain (5 × 12 h, afterany) | submitted 2026-11-30: 25255345 → 46 → 47 → 48 → 49 → `metrics/nnunet/nnUNet_results_master/.../fold_0` |
-| Option 2 val grid (14 settings, afterok 25255349) | submitted: array 25255350 → `metrics/nnunet/fisbe501_resencL_f0_master/val_tune/` |
+| Option 2 train chain, 1 × L40S | 25255345 (TIMEOUT, epochs 0–302) → 25255346 (12 h, to ~epoch 610), 137–139 s/epoch, GPU 98 %; pending 47/48/49 cancelled 2026-12-01 → `metrics/nnunet/nnUNet_results_master/.../fold_0` |
+| Option 2 train chain, **2 × L40S DDP** from ~epoch 610 (speed-up; batch 2 = 1 per GPU, so the run is 1-GPU for epochs 0–~610 and DDP after) | submitted 2026-12-01, tandon_priority, 48 CPUs: 25332836 → 25332837 (afterany 25255346); expected ~74 s/epoch (nnssl 2-GPU runs) |
+| Option 2 val grid (14 settings, afterok 25332837) | array 25332838 (replaces cancelled 25255350) → `metrics/nnunet/fisbe501_resencL_f0_master/val_tune/` |
 | Option 2 test (val-selected setting) | pending val ranking |
 
 ## Next upgrades (after the first result)
