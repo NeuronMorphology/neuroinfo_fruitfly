@@ -11,7 +11,7 @@ interface SampleBrowserProps {
   selected: SampleRef | null;
   onSelect: (ref: SampleRef) => void;
   loading?: boolean;
-  /** Ask the server to rescan fisbe/ for datasets, then reload the list. */
+  /** Ask the server to rescan datasets/ for datasets, then reload the list. */
   onRefresh?: () => void;
   refreshing?: boolean;
   refreshError?: string | null;
@@ -95,7 +95,7 @@ export function SampleBrowser({
             className="sample-browser__refresh"
             onClick={onRefresh}
             disabled={refreshing || loading}
-            title="Rescan fisbe/ for new or removed datasets"
+            title="Rescan datasets/ for new or removed datasets"
           >
             {refreshing ? "Scanning…" : "Refresh"}
           </button>

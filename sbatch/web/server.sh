@@ -28,7 +28,7 @@ echo "API server node: $(hostname -s)  (port ${API_PORT})"
 singularity exec --overlay "${OVERLAY}:ro" "${SIF}" /bin/bash -c "
   source /ext3/env.sh
   cd web/server
-  export FISBE_ROOT=../../fisbe/completely
+  export DATASETS_ROOT=../../datasets
   export PPP_EXPERIMENTS_BASE=../../metrics/ppp
   export WEB_STAGE_DIR=${STAGE_DIR}
   exec uvicorn main:app --host 0.0.0.0 --port ${API_PORT}

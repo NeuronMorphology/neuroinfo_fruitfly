@@ -53,28 +53,33 @@ for _name in 1k_v1 1k_v1_u8; do
   fi
 done
 # simple_v1 / simple_v2 (synthetic tubes): every array of a sample lives in the SquashFS parts listed in
-# fisbe/<dataset>/source_sqf.txt (mount at /<dataset>); fisbe/sqf/<dataset>/*.sqf only exists for the old
-# PPP-prep layout. 20 parts per dataset.
+# datasets/synthetic/<dataset>/source_sqf.txt (mount at /<dataset>); without that file, mount
+# <dataset>/sqf/*.sqf. 20 parts per dataset.
+REPO_ROOT="${SLURM_SUBMIT_DIR:-$PWD}"
+source sbatch/datasets.sh
 for _ds in simple_v1 simple_v2; do
-  [[ -f "fisbe/${_ds}/source_sqf.txt" ]] || continue
-  while read -r _sqf; do
-    [[ -z "${_sqf}" || "${_sqf}" == \#* ]] && continue
-    if [[ -f "${_sqf}" ]]; then
-      DATA_OVERLAY_ARGS+=(--overlay "${_sqf}:ro")
-    else
-      echo "warning: missing ${_ds} part ${_sqf}" >&2
-    fi
-  done < "fisbe/${_ds}/source_sqf.txt"
-  for _sqf in "fisbe/sqf/${_ds}/"*.sqf; do
-    [[ -f "${_sqf}" ]] && DATA_OVERLAY_ARGS+=(--overlay "${_sqf}:ro")
-  done
+  _ds_dir=$(dataset_dir "${_ds}" 2>/dev/null) || continue
+  if [[ -f "${_ds_dir}/source_sqf.txt" ]]; then
+    while read -r _sqf; do
+      [[ -z "${_sqf}" || "${_sqf}" == \#* ]] && continue
+      if [[ -f "${_sqf}" ]]; then
+        DATA_OVERLAY_ARGS+=(--overlay "${_sqf}:ro")
+      else
+        echo "warning: missing ${_ds} part ${_sqf}" >&2
+      fi
+    done < "${_ds_dir}/source_sqf.txt"
+  else
+    for _sqf in "${_ds_dir}/sqf/"*.sqf; do
+      [[ -f "${_sqf}" ]] && DATA_OVERLAY_ARGS+=(--overlay "${_sqf}:ro")
+    done
+  fi
   echo "${_ds}: ${#DATA_OVERLAY_ARGS[@]} overlay args so far"
 done
 
 singularity exec "${DATA_OVERLAY_ARGS[@]}" --overlay "${OVERLAY}:ro" "${SIF}" /bin/bash -c "
   source /ext3/env.sh
   cd web/server
-  export FISBE_ROOT=../../fisbe/completely
+  export DATASETS_ROOT=../../datasets
   export PPP_EXPERIMENTS_BASE=../../metrics/ppp
   export WEB_STAGE_DIR=${STAGE_DIR}
   exec uvicorn main:app --host 127.0.0.1 --port ${API_PORT}

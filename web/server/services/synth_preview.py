@@ -591,7 +591,7 @@ def sample_params(name: str, dataset: str, zarr_path: Path) -> dict:
     """Seed, index and parameters stored with a generated sample (simple_v1 / simple_v2).
 
     Train zarrs carry them in the root attrs; the loose val/test skeletons do not, so fall
-    back to ``fisbe/<dataset>/meta/<name>.json``. Raises KeyError when neither exists.
+    back to ``datasets/<category>/<dataset>/meta/<name>.json``. Raises KeyError when neither exists.
     """
     info = None
     try:

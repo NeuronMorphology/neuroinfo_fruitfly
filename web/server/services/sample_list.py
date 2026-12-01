@@ -1,10 +1,12 @@
-"""Discover sample zarrs by scanning the FISBe data root (``fisbe/``).
+"""Discover sample zarrs by scanning the data root (``datasets/``).
 
-Every folder ``fisbe/<dataset>/`` holding ``{train,val,test}/<name>.zarr`` directories is a
-dataset; ``completely`` resolves to ``FISBE_ROOT``. Folders in other layouts (``nnUNet_*``,
-``nnssl_*``, ``biapy-*``, ``mips``, ``sqf``) contain no ``<split>/*.zarr`` and are skipped, and
-so are half-built ``*.zarr.partial`` outputs. A split that is a symlink into an unmounted
-SquashFS (e.g. ``simple_v2/train``) is skipped too.
+Every folder ``datasets/<category>/<dataset>/`` (category in ``DATASET_CATEGORIES``: fisbe,
+synthetic, flylight) holding ``{train,val,test}/<name>.zarr`` directories is a dataset; the
+dataset name is the leaf folder name, unique across categories, and ``completely`` resolves to
+``FISBE_ROOT``. ``datasets/derived/`` (``nnUNet_*``, ``nnssl_*``, ``biapy-*``) is not scanned.
+Folders without ``<split>/*.zarr`` (``mips``) are skipped, and so are half-built
+``*.zarr.partial`` outputs. A split that is a symlink into an unmounted SquashFS (e.g.
+``simple_v2/train``) is skipped too.
 
 The scan runs on first use and again on ``refresh_samples()`` (the sidebar Refresh button,
 ``POST /api/samples/refresh``); there is no periodic rescan.
@@ -24,13 +26,19 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import FISBE_ROOT, SAMPLE_LIST_PATH, SYNTH_PREVIEW_DATASET
+from config import (
+    DATASET_CATEGORIES,
+    DATASETS_ROOT,
+    FISBE_ROOT,
+    SAMPLE_LIST_PATH,
+    SYNTH_PREVIEW_DATASET,
+)
 
 _logger = logging.getLogger("uvicorn.error")
 
 # Display order for datasets the viewer has known about. Datasets found on disk that are not
 # listed here follow, alphabetically. PatchPerPix outputs nest HDFs/zarrs under these names, so
-# they also stay valid prediction subdir names after their volumes leave fisbe/.
+# they also stay valid prediction subdir names after their volumes leave datasets/.
 KNOWN_DATASETS = (
     "completely",
     "partly",
@@ -81,6 +89,8 @@ class _Scan:
     record_datasets: tuple[str, ...]
     # KNOWN_DATASETS plus every dataset found on disk (PPP nested-dir names).
     dir_names: frozenset[str]
+    # Dataset name -> its folder, for every candidate dataset under DATASETS_ROOT.
+    dataset_dirs: dict[str, Path]
 
 
 _scan: _Scan | None = None
@@ -88,7 +98,9 @@ _scan_lock = threading.Lock()
 
 
 def _dataset_root(dataset: str) -> Path:
-    return FISBE_ROOT if dataset == "completely" else FISBE_ROOT.parent / dataset
+    if dataset == "completely":
+        return FISBE_ROOT
+    return _current_scan().dataset_dirs.get(dataset, DATASETS_ROOT / dataset)
 
 
 def _resolve_zarr_path(split: str, name: str, dataset: str) -> Path:
@@ -107,22 +119,32 @@ def _dataset_sort_key(dataset: str) -> tuple[int, int, str]:
     return (1, 0, dataset)
 
 
-def _candidate_datasets() -> list[str]:
-    """``completely`` plus every other folder next to ``FISBE_ROOT``."""
-    names = ["completely"]
-    try:
-        with os.scandir(FISBE_ROOT.parent) as it:
-            for entry in it:
-                if entry.name.startswith(".") or entry.name == "completely":
-                    continue
-                if not entry.is_dir():
-                    continue
-                if Path(entry.path).resolve() == FISBE_ROOT:
-                    continue
-                names.append(entry.name)
-    except OSError:
-        _logger.warning("cannot list data root %s", FISBE_ROOT.parent, exc_info=True)
-    return names
+def _candidate_datasets() -> dict[str, Path]:
+    """``completely`` plus every folder under ``DATASETS_ROOT/<category>/``, name -> path."""
+    dirs = {"completely": FISBE_ROOT}
+    for category in DATASET_CATEGORIES:
+        cat_dir = DATASETS_ROOT / category
+        try:
+            with os.scandir(cat_dir) as it:
+                found = sorted(it, key=lambda e: e.name)
+        except OSError:
+            _logger.warning("cannot list data dir %s", cat_dir, exc_info=True)
+            continue
+        for entry in found:
+            if entry.name.startswith(".") or entry.name == "completely":
+                continue
+            if not entry.is_dir():
+                continue
+            if Path(entry.path).resolve() == FISBE_ROOT:
+                continue
+            if entry.name in dirs:
+                _logger.warning(
+                    "dataset name %r in %s duplicates %s; ignoring it",
+                    entry.name, cat_dir, dirs[entry.name],
+                )
+                continue
+            dirs[entry.name] = Path(entry.path)
+    return dirs
 
 
 def _scan_split(split_dir: Path) -> list[str]:
@@ -171,8 +193,9 @@ def _scan_data_root() -> _Scan:
     t0 = time.perf_counter()
     entries: list[SampleEntry] = []
     found: list[str] = []
-    for dataset in sorted(_candidate_datasets(), key=_dataset_sort_key):
-        root = _dataset_root(dataset)
+    candidates = _candidate_datasets()
+    for dataset in sorted(candidates, key=_dataset_sort_key):
+        root = candidates[dataset]
         n_before = len(entries)
         for split in SPLITS:
             for name in _scan_split(root / split):
@@ -194,11 +217,12 @@ def _scan_data_root() -> _Scan:
             sorted({e.dataset for e in records}, key=_dataset_sort_key)
         ),
         dir_names=frozenset(KNOWN_DATASETS) | frozenset(found),
+        dataset_dirs=candidates,
     )
     counts = {d: sum(1 for e in entries if e.dataset == d) for d in found}
     _logger.info(
         "sample scan of %s: %d samples in %.2f s %s",
-        FISBE_ROOT.parent,
+        DATASETS_ROOT,
         len(entries),
         time.perf_counter() - t0,
         counts,

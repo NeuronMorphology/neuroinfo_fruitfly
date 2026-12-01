@@ -15,12 +15,12 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
 
 - Node.js 18+ (on Greene this is the `nvm` install at `/scratch/wmz2007/nvm`, loaded by the web SLURM scripts)
 - Python 3.10+ (on Greene this is the base conda env inside the `webdev.ext3` overlay). PatchPerPix **instances** overlays also need `h5py` in that env.
-- FISBe data under `fisbe/` as sibling dataset folders (`completely/`, `partly/`, `himanshu/`,
-  `himanshu_20x/`, … — see root README for download instructions). **Datasets are discovered, not
-  registered:** every `fisbe/<dataset>/` holding `{train,val,test}/<name>.zarr` dirs is listed
-  ([`server/services/sample_list.py`](server/services/sample_list.py)). Folders in other layouts
-  (`nnUNet_*`, `nnssl_*`, `biapy-*`, `mips`, `sqf`) and half-built `*.zarr.partial` outputs are
-  skipped. The scan runs at server start and when you press **Refresh** at the top of the
+- Data under `datasets/<category>/<dataset>/` (`fisbe/completely`, `fisbe/partly`, `flylight/himanshu_20x`,
+  `synthetic/simple_v2`, … — see [`datasets/README.md`](../datasets/README.md)). **Datasets are discovered, not
+  registered:** every `datasets/{fisbe,synthetic,flylight}/<dataset>/` holding `{train,val,test}/<name>.zarr`
+  dirs is listed under its leaf name ([`server/services/sample_list.py`](server/services/sample_list.py)).
+  `datasets/derived/` (`nnUNet_*`, `nnssl_*`, `biapy-*`) is not scanned; folders without split zarrs (`mips`)
+  and half-built `*.zarr.partial` outputs are skipped. The scan runs at server start and when you press **Refresh** at the top of the
   sidebar (`POST /api/samples/refresh`); there is no periodic rescan. The sidebar shows 10
   samples per page with Previous / Next at the bottom. Voxel size comes from the zarr root attr
   `voxel_size_um` (0.44 µm isotropic if missing). Raw-only sets such as `himanshu` have no
@@ -28,8 +28,8 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
   `volumes/raw` and `volumes/gt_instances` as symlinks into SquashFS images; the
   web job mounts those images read-only. `simple_v1` (synthetic tubes, section (9) of
   the sample list) works the same way: `web.sh` mounts the parts in
-  `fisbe/simple_v1/source_sqf.txt` (20 images since rev 3; every array is inside them, there are
-  no `fisbe/sqf/simple_v1` shards any more); training samples are stored without confetti. `simple_v2` (section (10)) is mounted the same way
+  `datasets/synthetic/simple_v1/source_sqf.txt` (20 images since rev 3; every array is inside them; without that
+  file `web.sh` mounts `<dataset>/sqf/*.sqf`); training samples are stored without confetti. `simple_v2` (section (10)) is mounted the same way
   (another 20 images, 40 in total). Its raw
   is 4-bit (0..15), so the display stretches [0, max] instead of percentiles whenever a
   view's max is <= 15 (`services/volume_pipeline.py`).
@@ -109,7 +109,7 @@ cd web/server
 python -m venv .venv # just need to be done once on setup
 source .venv/bin/activate
 pip install -r requirements.txt # just need to be done once on setup
-FISBE_ROOT=../../fisbe/completely uvicorn main:app --reload --port 8000
+DATASETS_ROOT=../../datasets uvicorn main:app --reload --port 8000
 ```
 
 ### Terminal 2 — Frontend
@@ -124,7 +124,9 @@ npm run dev
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FISBE_ROOT` | `../../fisbe/completely` | Root for the `completely` dataset (`train/`/`val/`/`test/`). Other datasets resolve as `FISBE_ROOT.parent / <dataset> / …`. |
+| `DATASETS_ROOT` | `../../datasets` | Data root. Samples are discovered under `DATASETS_ROOT/{fisbe,synthetic,flylight}/<dataset>/{train,val,test}/*.zarr` (`datasets/derived/` is not scanned); dataset names are the leaf folder names, unique across categories. See `datasets/README.md`. |
+| `FISBE_ROOT` | `$DATASETS_ROOT/fisbe/completely` | Root for the `completely` dataset (`train/`/`val/`/`test/`). |
+| `FISBE_MIPS_ROOT` | `$FISBE_ROOT/../mips` | FISBe MIP PNGs (`<dataset>/<split>/<name>.png`). |
 | `SAMPLE_LIST_PATH` | `../../evaluate-instance-segmentation/assets/sample_list_per_split.txt` | Legacy split record, used only for (dataset, split) pairs with no volumes on disk (e.g. `1k_v1`, `synth_vh`), so old runs' metrics still group in the Aggregate / Instance sizes tabs. Never feeds the sidebar. |
 | `BIAPY_RESULTS_BASE` | `../../biapy_work_folder/results` | Primary BiaPy results base (also used for legacy bare prediction-set ids) |
 | `BIAPY_RESULTS_BASES` | `biapy_work_folder/results:metrics/biapy` | Colon-separated list of bases scanned for BiaPy prediction sets (any run dir containing a `per_image_instances` folder). Default includes train-eval runs under `metrics/biapy` alongside `biapy_work_folder/results`. |
@@ -230,7 +232,7 @@ the result before building a dataset.
   loaded preset are marked and can be reset one by one.
 - **Start from** a built-in preset (`simple_v1`, `simple_v2`), a saved preset, or **Load from selected
   sample**: the seed, index and parameters stored with the `simple_v1` / `simple_v2` sample selected in
-  the sidebar (its root attrs, or `fisbe/<dataset>/meta/<name>.json` for the val/test skeletons).
+  the sidebar (its root attrs, or `datasets/synthetic/<dataset>/meta/<name>.json` for the val/test skeletons).
   Regenerating it gives the stored volume byte for byte.
 - **Generate** runs the real generator (`render.make_sample`) in a separate worker process
   ([`server/services/synth_worker.py`](server/services/synth_worker.py)), one sample at a time. Same seed

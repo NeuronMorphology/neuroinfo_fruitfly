@@ -10,8 +10,16 @@ _REPO_ROOT = _SERVER_DIR.parent.parent
 
 REPO_ROOT = _REPO_ROOT
 
+# All datasets live at <DATASETS_ROOT>/<category>/<name>/{train,val,test}/*.zarr (datasets/README.md).
+# Only the source categories below are scanned for samples; datasets/derived/ (nnU-Net, nnssl, BiaPy
+# copies) is not. Dataset names are unique across categories.
+DATASETS_ROOT = Path(
+    os.environ.get("DATASETS_ROOT", _REPO_ROOT / "datasets")
+).resolve()
+DATASET_CATEGORIES = ("fisbe", "synthetic", "flylight")
+
 FISBE_ROOT = Path(
-    os.environ.get("FISBE_ROOT", _REPO_ROOT / "fisbe" / "completely")
+    os.environ.get("FISBE_ROOT", DATASETS_ROOT / "fisbe" / "completely")
 ).resolve()
 
 # Pre-generated maximum-intensity-projection PNGs shipped with FISBe
@@ -22,7 +30,7 @@ FISBE_MIPS_ROOT = Path(
     os.environ.get("FISBE_MIPS_ROOT", FISBE_ROOT.parent / "mips")
 ).resolve()
 
-# Samples are discovered by scanning FISBE_ROOT.parent (services/sample_list.py). This legacy
+# Samples are discovered by scanning DATASETS_ROOT (services/sample_list.py). This legacy
 # list is only a split record for datasets whose volumes are gone, so their old metrics still
 # group by split × dataset in the Aggregate / Instance sizes tabs. It never feeds the sidebar.
 SAMPLE_LIST_PATH = Path(

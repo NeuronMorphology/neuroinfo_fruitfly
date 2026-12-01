@@ -52,7 +52,7 @@ _VOTE_DATASET = "vote_instances"
 # Prefer val then test when a stem exists under both leaves and FISBe split is unknown.
 _SPLITS = ("val", "test")
 # List-mode nests HDFs under {dataset}/; set roots / evaluated leaves omit this.
-# The names are sample_list.KNOWN_DATASETS plus every dataset found under fisbe/.
+# The names are sample_list.KNOWN_DATASETS plus every dataset found under datasets/<category>/.
 
 
 # --- discovery -------------------------------------------------------------

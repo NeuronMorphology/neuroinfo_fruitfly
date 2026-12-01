@@ -199,7 +199,7 @@ def resolve_prediction_set_root(set_id: str | None = None) -> Path:
 TEST_RAW_DIR = Path(
     os.environ.get("BIAPY_TEST_RAW_DIR", REPO_ROOT / "fisbe/biapy/test/raw")
 )
-FISBE_ROOT = Path(os.environ.get("FISBE_ROOT", REPO_ROOT / "fisbe/completely"))
+FISBE_ROOT = Path(os.environ.get("FISBE_ROOT", REPO_ROOT / "datasets/fisbe/completely"))
 FISBE_SPLITS = ("train", "val", "test")
 
 ZARR_TIFF_SUFFIXES = (".zarr.tif", ".zarr.tiff")

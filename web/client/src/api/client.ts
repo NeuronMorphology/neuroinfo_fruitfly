@@ -378,7 +378,7 @@ export function mipUrl(
 export type FisbeMipHalf = "full" | "raw" | "gt";
 
 /**
- * URL for a sample's pre-generated FISBe MIP PNG (from fisbe/mips). Unlike
+ * URL for a sample's pre-generated FISBe MIP PNG (from datasets/fisbe/mips). Unlike
  * {@link mipUrl}, this serves the shipped image rather than projecting the zarr.
  * `half` selects the raw (original colored) half, the GT-segmentation half, or
  * the full side-by-side composite.

@@ -12,7 +12,7 @@ scores from ``score_fisbe.py`` (evalinstseg, same TOML shape as PatchPerPix / Bi
 One logical prediction set = ``(exp, setting)``: its ``val_tune``, ``test`` and ``<dataset>`` leaves are
 merged, so the frozen setting overlays both FISBe splits (like PatchPerPix) and every extra dataset.
 Set ids are ``nnunet:<exp>/<setting>``. A ``<dataset>`` leaf is a folder named like a dataset under
-``fisbe/`` (``sample_list.dataset_dir_names``). Its stems are namespaced ``<dataset>/<case>`` and match only
+``datasets/`` (``sample_list.dataset_dir_names``). Its stems are namespaced ``<dataset>/<case>`` and match only
 that dataset's samples (``himanshu`` and ``himanshu_r044`` share every case name); the FISBe leaves keep
 bare stems.
 
