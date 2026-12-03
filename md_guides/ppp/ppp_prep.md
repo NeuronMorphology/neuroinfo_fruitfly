@@ -1,6 +1,6 @@
 # PPP data prep (`sbatch/ppp/prep`)
 
-Jobs that build or refresh datasets under `fisbe/` before
+Jobs that build or refresh datasets under `datasets/<category>/` before
 [`ppp_submit_train.sh`](../../sbatch/ppp/ppp_submit_train.sh) /
 [`ppp_submit_test.sh`](../../sbatch/ppp/ppp_submit_test.sh).
 Submit every command from the repo root. Logs land in `sbatch/ppp/logs/%x-%j.{out,err}`.
@@ -25,13 +25,13 @@ Himanshu is inference-only, so it stops after its convert job. Full chain:
 
 ```text
 sbatch/ppp/prep/
-  prepare_fisbe_for_ppp_sbatch.sh    # shared: any dataset under fisbe/
-  pack_ppp_sqf_sbatch.sh             # large sqf-backed sets → fisbe/sqf/<dataset>/
+  prepare_fisbe_for_ppp_sbatch.sh    # shared: any dataset under datasets/<category>/
+  pack_ppp_sqf_sbatch.sh             # large sqf-backed sets → datasets/<category>/<dataset>/sqf/ppp/
   prepare_fg_points_sbatch.sh
   prepare_ppp_stage_tars_sbatch.sh
   himanshu/                          # split-line MCFO → inference zarrs
-  synth/                             # vh2308 synth_MCFO → fisbe/synth_vh_u8
-  simple/                            # simple_v1 synthetic tubes → fisbe/sqf/simple_v1_src parts
+  synth/                             # vh2308 synth_MCFO → datasets/synthetic/synth_vh_u8
+  simple/                            # simple_v1 synthetic tubes → datasets/synthetic/simple_v1/sqf parts
                                      #   (md_guides/dataset/simple_dataset_plan.md)
   fisbe/                             # completely/partly one-offs
 ```
@@ -39,8 +39,8 @@ sbatch/ppp/prep/
 The scripts at the top take `DATASETS` or `SPLITS`. `prepare_fisbe_for_ppp_sbatch.sh`,
 `prepare_fg_points_sbatch.sh`, and `prepare_ppp_stage_tars_sbatch.sh` are the
 ones preset TOML headers paste. `pack_ppp_sqf_sbatch.sh` replaces loose prepare
-for a large sqf-backed dataset. `fisbe` in those filenames is the root directory
-(`--fisbe-root fisbe`), not the `completely` dataset.
+for a large sqf-backed dataset. `fisbe` in those filenames is historical (the old `fisbe/` root);
+they take dataset names and find them under `datasets/<category>/` (`--datasets-root datasets`).
 
 Subfolders are jobs that only make sense for one source. After them, synth
 still goes through prepare (or `pack_ppp_sqf_sbatch.sh` when the set is large),
@@ -55,10 +55,10 @@ then foreground points and stage tars when those apply. Himanshu does not: it wr
 
 | Script | Calls | Writes |
 |--------|--------|--------|
-| `prepare_fisbe_for_ppp_sbatch.sh` | `PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py` | In each `fisbe/<dataset>/{train,val,test}/*.zarr`: `volumes/raw_normalized` (clip to `CLIPMAX`, divide), `gt_numinst`, `gt_fg_rm_5` (opening, radius 1), `gt_instances_rm_5` (labels copied; opening is only on the mask). Chunks are 64³. Empty chunks are not stored. Refuses a source `.sqf` dataset with more than 50 zarrs unless `ALLOW_LOOSE=1`. |
-| `pack_ppp_sqf_sbatch.sh` | `prepare_fisbe_for_ppp.py`, then `mksquashfs` | One SquashFS image per batch under `fisbe/sqf/<dataset>/batch_NNNN.sqf`. Scratch zarrs keep `raw` and `gt_instances` symlinks into the source image. The four PPP arrays become symlinks to `/synth_MCFO/<dataset>_ppp/...`. Train and eval jobs mount those images. |
-| `prepare_fg_points_sbatch.sh` | `prepare_fg_points_csv.py` | `fisbe/fg_points/<dataset>/<sample>.csv`, space-separated `z y x` on a stride-4 grid of `gt_fg_rm_5`. Training uses these instead of building a mask integral at startup. Requires step 1. |
-| `prepare_ppp_stage_tars_sbatch.sh` | `prepare_ppp_stage_tars.py` | `fisbe/<dataset>/train_ppp.tar` and `val_ppp.tar`. Each tar holds the PPP arrays plus `gt_instances`, not `volumes/raw`. Train jobs with `STAGE_DATA=1` extract them to `$SLURM_TMPDIR/ppp_data/<dataset>/{train,val}/`. |
+| `prepare_fisbe_for_ppp_sbatch.sh` | `PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py` | In each `datasets/<category>/<dataset>/{train,val,test}/*.zarr`: `volumes/raw_normalized` (clip to `CLIPMAX`, divide), `gt_numinst`, `gt_fg_rm_5` (opening, radius 1), `gt_instances_rm_5` (labels copied; opening is only on the mask). Chunks are 64³. Empty chunks are not stored. Refuses a source `.sqf` dataset with more than 50 zarrs unless `ALLOW_LOOSE=1`. |
+| `pack_ppp_sqf_sbatch.sh` | `prepare_fisbe_for_ppp.py`, then `mksquashfs` | One SquashFS image per batch under `datasets/<category>/<dataset>/sqf/ppp/batch_NNNN.sqf`. Scratch zarrs keep `raw` and `gt_instances` symlinks into the source image. The four PPP arrays become symlinks to `/synth_MCFO/<dataset>_ppp/...`. Train and eval jobs mount those images. |
+| `prepare_fg_points_sbatch.sh` | `prepare_fg_points_csv.py` | `datasets/derived/fg_points/<dataset>/<sample>.csv`, space-separated `z y x` on a stride-4 grid of `gt_fg_rm_5`. Training uses these instead of building a mask integral at startup. Requires step 1. |
+| `prepare_ppp_stage_tars_sbatch.sh` | `prepare_ppp_stage_tars.py` | `datasets/<category>/<dataset>/train_ppp.tar` and `val_ppp.tar`. Each tar holds the PPP arrays plus `gt_instances`, not `volumes/raw`. Train jobs with `STAGE_DATA=1` extract them to `$SLURM_TMPDIR/ppp_data/<dataset>/{train,val}/`. |
 
 ### `himanshu/` (removed 2026-12-01)
 
@@ -70,15 +70,15 @@ The Himanshu / MCFO download and conversion moved to the `flylight-mcfo` package
 
 | Script | Calls | Writes |
 |--------|--------|--------|
-| `build_synth_from_sqf_sbatch.sh` | `build_synth_vh.py` | `fisbe/<sqf basename>/{train,val,test}` from a SquashFS image under `/scratch/vh2308/data/synth_MCFO`. `volumes/raw` and `volumes/gt_instances` are symlinks to `/synth_MCFO/<name>/`. They resolve only while that `.sqf` is mounted. |
-| `build_synth_vh_sbatch.sh` | `build_synth_vh.py` | `fisbe/synth_vh_u8/{train,val,test}/<sample>.zarr` from vh2308 `synth_MCFO` samples. `volumes/raw` and `volumes/gt_instances` are symlinks into that tree unless `COPY=1`. |
+| `build_synth_from_sqf_sbatch.sh` | `build_synth_vh.py` | `datasets/synthetic/<sqf basename>/{train,val,test}` from a SquashFS image under `/scratch/vh2308/data/synth_MCFO`. `volumes/raw` and `volumes/gt_instances` are symlinks to `/synth_MCFO/<name>/`. They resolve only while that `.sqf` is mounted. |
+| `build_synth_vh_sbatch.sh` | `build_synth_vh.py` | `datasets/synthetic/synth_vh_u8/{train,val,test}/<sample>.zarr` from vh2308 `synth_MCFO` samples. `volumes/raw` and `volumes/gt_instances` are symlinks into that tree unless `COPY=1`. |
 | `materialize_synth_vh_u8_from_sqf_sbatch.sh` | `materialize_synth_links.py` | Replaces those symlinks with real copies read from `v1_u8.sqf` (mounted at `/synth_MCFO/v1_u8`). Each copy is byte-compared to the symlink target before the swap. Default splits are `val,test`: train already reads `train_ppp.tar`, and copying train adds on the order of 80k files. |
 
 ### `fisbe/`
 
 | Script | Calls | Writes |
 |--------|--------|--------|
-| `check_gt_instance_connectivity_sbatch.sh` | `imaging_helpers_hpc/check_gt_instance_connectivity.py` | `imaging_helpers_hpc/output/gt_instance_connectivity.csv`. One row per non-empty `gt_instances` channel in `fisbe/completely/{train,val,test}`: voxel count and number of 26-connected components. Uses the compute-node login Python (`zarr`/`scipy`), not the `ppp` container. |
+| `check_gt_instance_connectivity_sbatch.sh` | `imaging_helpers_hpc/check_gt_instance_connectivity.py` | `imaging_helpers_hpc/output/gt_instance_connectivity.csv`. One row per non-empty `gt_instances` channel in `datasets/fisbe/completely/{train,val,test}`: voxel count and number of 26-connected components. Uses the compute-node login Python (`zarr`/`scipy`), not the `ppp` container. |
 | `prepare_fisbe_rechunk_sbatch.sh` | `prepare_fisbe_for_ppp.py` with `--overwrite` and no `--datasets` | Rewrites the PPP arrays at 64³ chunks. The Python default datasets are `completely,partly` only. `clipmax` stays 1500. |
 
 ---
@@ -94,7 +94,7 @@ CPU, 4 cores, 64 GB, 8 hours, partition `cs`. Container `env/ppp.ext3`.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `DATASETS` | `partly` | Comma-separated names under `fisbe/`. Each existing `train`/`val`/`test` is prepared. |
+| `DATASETS` | `partly` | Comma-separated names under `datasets/<category>/`. Each existing `train`/`val`/`test` is prepared. |
 | `OVERWRITE` | `1` | `0` skips a zarr that already has all four PPP arrays. |
 | `CLIPMAX` | `1500` | Raw is clipped to this, then divided by it. Use `255` for uint8 synth (`synth_vh_u8`). `1k_v1.sqf` is the non-uint8 image, so leave this at 1500; `1k_v1_u8.sqf` is a separate dataset. |
 | `SQF` | auto | Comma-separated `.sqf` paths under `/scratch/vh2308/data/synth_MCFO`. Unset: for each name in `DATASETS`, mount `<name>.sqf` when that file exists, read-only at `/synth_MCFO/<name>`. `build_synth_from_sqf_sbatch.sh` leaves `volumes/raw` and `volumes/gt_instances` as symlinks into that mount. The job exits if a link names an image that is not mounted. |
@@ -113,18 +113,18 @@ CLIPMAX=255 DATASETS=synth_vh_u8 sbatch sbatch/ppp/prep/prepare_fisbe_for_ppp_sb
 ### `pack_ppp_sqf_sbatch.sh`
 
 CPU, 4 cores, 96 GB, 8 hours, partition `cs`. The first submission counts
-`fisbe/<dataset>/{train,val,test}/*.zarr` and submits one array task per batch.
+`datasets/<category>/<dataset>/{train,val,test}/*.zarr` and submits one array task per batch.
 Each task prepares that batch on `$SLURM_TMPDIR` (source `.sqf` mounted), packs
 `synth_MCFO/<dataset>_ppp/` with `mksquashfs -keep-as-directory -mem 16G`, and
-leaves one file at `fisbe/sqf/<dataset>/batch_NNNN.sqf`.
+leaves one file at `datasets/<category>/<dataset>/sqf/ppp/batch_NNNN.sqf`.
 
 Skeletons must already exist (`build_synth_from_sqf_sbatch.sh`). `ppp_job.sh`
-mounts the source image and every `fisbe/sqf/<dataset>/*.sqf` when a
+mounts the source image and every `datasets/<category>/<dataset>/sqf/ppp/*.sqf` when a
 `volumes/raw` or prepared-array symlink points at `/synth_MCFO/`.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `DATASETS` | required | One folder name under `fisbe/`. Not a comma-separated list. |
+| `DATASETS` | required | One folder name under `datasets/<category>/`. Not a comma-separated list. |
 | `BATCH` | `40` | Brains per array task. Changing it changes which brains land in each image; rerun with `OVERWRITE=1`. |
 | `OVERWRITE` | `0` | `1` rebuilds a batch image that already exists. `0` only refreshes scratch symlinks. |
 | `CLIPMAX` | `1500` | Same normalization as loose prepare. Use `255` for uint8 synth (`1k_v1_u8`, `synth_vh_u8`). `93` matches FISBe's 1500 ADU after `rint(v*255/4095)`. |
@@ -145,7 +145,7 @@ One batch of one brain (`BATCH=1` and a single-task array, or a skeleton that co
 
 CPU, 4 cores, 64 GB, 2 hours, partition `cs` or `cpu_short`. Always overwrites
 existing CSVs. Stride is fixed at 4. Fails if `volumes/gt_fg_rm_5` is missing.
-Sqf-packed datasets (`1k_v1`, `1k_v1_u8`) need `fisbe/sqf/<dataset>/*.sqf`
+Sqf-packed datasets (`1k_v1`, `1k_v1_u8`) need `datasets/<category>/<dataset>/sqf/ppp/*.sqf`
 already built by `pack_ppp_sqf_sbatch.sh`. This job mounts those shards itself
 so the `gt_fg_rm_5` symlinks into `/synth_MCFO/<dataset>_ppp/` resolve. It
 exits if a prepared-array symlink points at `/synth_MCFO/` and no shard matches.
@@ -173,7 +173,7 @@ train job cannot find `train_ppp.tar` / `val_ppp.tar`.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `DATASETS` | `completely` | Comma-separated names under `fisbe/`. |
+| `DATASETS` | `completely` | Comma-separated names under `datasets/<category>/`. |
 | `SQF` | auto | Same as `prepare_fisbe_for_ppp_sbatch.sh`. The tar copies `gt_instances` through the SquashFS symlinks, so this job mounts the image too. `STAGE_DATA=1` train jobs then read the tar. |
 
 ```bash
@@ -181,7 +181,7 @@ DATASETS=completely,partly,synth_vh sbatch sbatch/ppp/prep/prepare_ppp_stage_tar
 ```
 
 Do not build these tars for `1k_v1` or `1k_v1_u8`. Those datasets are read from
-`fisbe/sqf/<dataset>/*.sqf`.
+`datasets/<category>/<dataset>/sqf/ppp/*.sqf`.
 
 ### `synth/build_synth_vh_sbatch.sh`
 
@@ -191,7 +191,7 @@ source tree must stay readable.
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `SRC` | `/scratch/vh2308/data/synth_MCFO/v1_u8/samples` | Source samples. |
-| `OUT` | `fisbe/synth_vh_u8` | Destination dataset root. |
+| `OUT` | `datasets/synthetic/synth_vh_u8` | Destination dataset root. |
 | `SAMPLE_LIST` | `.../v1_u8/sample_list_per_split.txt` | Split manifest. Empty string skips the flag. |
 | `COPY` | `0` | `1` copies `raw` and `gt_instances` instead of linking them. |
 
@@ -213,7 +213,7 @@ depend on the loose sample tree.
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `SQF` | `/scratch/vh2308/data/synth_MCFO/v1_u8.sqf` | SquashFS image. |
-| `DATASET_ROOT` | `fisbe/synth_vh_u8` | Dataset whose symlinks are replaced. |
+| `DATASET_ROOT` | `datasets/synthetic/synth_vh_u8` | Dataset whose symlinks are replaced. |
 | `SPLITS` | `val,test` | Comma-separated splits. Add `train` only if you accept the extra files. |
 | `DRY_RUN` | `0` | `1` passes `--dry-run`. |
 

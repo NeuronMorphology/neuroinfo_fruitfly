@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build fisbe/swc2img_1k_v1/{train,val,test}/<brain>.zarr skeletons for PatchPerPix (experiment_v2 EXP 2).
+"""Build datasets/synthetic/swc2img_1k_v1/{train,val,test}/<brain>.zarr skeletons for PatchPerPix (experiment_v2 EXP 2).
 
 SWC2IMG renders the same synth_MCFO 1k_v1 brains as 1k_v1.1, so each brain gets the split it has in
-fisbe/1k_v1.1 (no brain is in train for one dataset and val/test for the other). volumes/raw and
+datasets/synthetic/1k_v1.1 (no brain is in train for one dataset and val/test for the other). volumes/raw and
 volumes/gt_instances are symlinks into the 4 SquashFS parts in /scratch/gw2467/data/swc2img_1k_v1_sqf, which
 mount together at /swc2img_1k_v1/{zarr,meta} (<brain>_rgb.zarr). The parts are listed in
-fisbe/swc2img_1k_v1/source_sqf.txt, which pack_ppp_sqf_sbatch.sh (PLAIN_SRC=1) and ppp_job.sh mount.
+datasets/synthetic/swc2img_1k_v1/source_sqf.txt, which pack_ppp_sqf_sbatch.sh (PLAIN_SRC=1) and ppp_job.sh mount.
 (The unpacked copy in /scratch/gw2467/data/swc2img_1k_v1/zarr was deleted on 2026-11-09.)
 The prepared arrays are added by sbatch/ppp/prep/pack_ppp_sqf_sbatch.sh (SUBTRACT_MEDIAN=1 RAW_DTYPE=float16).
 
@@ -21,8 +21,8 @@ import sys
 
 SRC = "/swc2img_1k_v1/zarr"
 SQF_PARTS = [f"/scratch/gw2467/data/swc2img_1k_v1_sqf/swc2img_1k_v1_part{i}.sqf" for i in range(4)]
-SPLIT_REF = "fisbe/1k_v1.1"
-OUT = "fisbe/swc2img_1k_v1"
+SPLIT_REF = "datasets/synthetic/1k_v1.1"
+OUT = "datasets/synthetic/swc2img_1k_v1"
 SPLITS = ("train", "val", "test")
 
 

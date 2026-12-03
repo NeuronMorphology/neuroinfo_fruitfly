@@ -1,5 +1,6 @@
 #!/bin/bash
-# Build per-dataset train_ppp.tar / val_ppp.tar for STAGE_DATA staging.
+# Build per-dataset train_ppp.tar / val_ppp.tar for STAGE_DATA staging
+# (written next to the splits, datasets/<category>/<dataset>/{train,val}_ppp.tar).
 # From repo root:
 #   sbatch sbatch/ppp/prep/prepare_ppp_stage_tars_sbatch.sh
 #   DATASETS=completely,partly sbatch sbatch/ppp/prep/prepare_ppp_stage_tars_sbatch.sh
@@ -30,4 +31,4 @@ singularity exec \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; ${SQF_MOUNT_CHECK}\
   python -u PatchPerPix-novabro/experiments/flylight/prepare_ppp_stage_tars.py \
-    --fisbe-root fisbe --datasets ${DATASETS} --overwrite"
+    --datasets-root datasets --datasets ${DATASETS} --overwrite"

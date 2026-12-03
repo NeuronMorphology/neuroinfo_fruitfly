@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Print fisbe/ dataset names or sample IDs for a PPP split.
+"""Print dataset names or sample IDs for a PPP split.
+
+Datasets are found by bare name under datasets/{fisbe,synthetic,flylight}/<name>/
+(data/datasets_root, default repo datasets/), via PatchPerPix-novabro's
+experiments/flylight/dataset_paths.py, the resolver run_ppp.py uses.
 
 Merges configs left-to-right (later wins), matching run_ppp.merge_dicts.
 Bare names are resolved under setup01/configs/ (see ppp_config_path.py).
@@ -33,7 +37,8 @@ import sys
 from needs_decode import ConfigNotFound, load_toml, merge_dicts, resolve_path
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_DEFAULT_FISBE = os.path.join(_REPO_ROOT, "fisbe")
+sys.path.insert(0, os.path.join(_REPO_ROOT, "PatchPerPix-novabro", "experiments", "flylight"))
+from dataset_paths import datasets_root, find_dataset_dir  # noqa: E402
 
 
 def datasets_for_split(cfg, split):
@@ -50,7 +55,7 @@ def datasets_for_split(cfg, split):
 
 
 def parse_datasets_override(raw):
-    """Split DATASETS-style '+'/',' strings into folder names."""
+    """Split DATASETS-style '+'/',' strings into dataset names."""
     if not raw:
         return None
     names = []
@@ -61,15 +66,21 @@ def parse_datasets_override(raw):
     return names or None
 
 
-def list_samples(cfg, split, fisbe_root=None, datasets=None):
-    """Sorted ``{dataset}/{stem}`` IDs; apply max_test_samples for test."""
+def list_samples(cfg, split, root=None, datasets=None):
+    """Sorted ``{dataset}/{stem}`` IDs; apply max_test_samples for test.
+
+    ``root`` overrides data/datasets_root. A dataset or split dir that does not exist is skipped.
+    """
     data = cfg.get("data", {})
-    root = fisbe_root or data.get("fisbe_root") or _DEFAULT_FISBE
+    root = root or datasets_root(data)
     fmt = data.get("input_format", "zarr")
     names = parse_datasets_override(datasets) or datasets_for_split(cfg, split)
     samples = []
     for name in names:
-        abs_dir = os.path.join(root, name, split)
+        ds_dir = find_dataset_dir(root, name)
+        if ds_dir is None:
+            continue
+        abs_dir = os.path.join(ds_dir, split)
         if not os.path.isdir(abs_dir):
             continue
         for fn in sorted(
@@ -101,12 +112,12 @@ def main(argv):
     ap.add_argument(
         "--datasets",
         default=None,
-        help="Override dataset folders (+ or , separated); else from TOML",
+        help="Override dataset names (+ or , separated); else from TOML",
     )
     ap.add_argument(
-        "--fisbe-root",
+        "--datasets-root",
         default=None,
-        help="Override data/fisbe_root (default: from TOML or repo fisbe/)",
+        help="Override data/datasets_root (default: from TOML or repo datasets/)",
     )
     ap.add_argument("configs", nargs="+")
     args = ap.parse_args(argv[1:])
@@ -123,7 +134,7 @@ def main(argv):
         samples = list_samples(
             cfg,
             args.split,
-            fisbe_root=args.fisbe_root,
+            root=args.datasets_root,
             datasets=args.datasets,
         )
         if args.count:

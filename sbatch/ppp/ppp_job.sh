@@ -22,18 +22,19 @@
 #                   ignored when ARRAY_MODE=1 — array picks namespaced IDs)
 #   SPLIT           val|test → passed as run_ppp --split; output under
 #                   metrics/.../$SPLIT/; omit --test-data (list mode)
-#   DATASETS        +/CSV of fisbe/ folder names. Default (unset/empty): derived
+#   DATASETS        +/CSV of dataset names (datasets/<category>/<name>, found with
+#                   sbatch/datasets.sh dataset_dir). Default (unset/empty): derived
 #                   from the merged TOMLs via ppp_datasets.py (train: train_datasets
 #                   + val_datasets; val/test: <split>_datasets). Set to override.
 #                   Array tasks union *.zarr under each; sample IDs are {dataset}/{stem}.
 #                   Infer jobs omit --test-data so list mode stays active.
-#   STAGE_DATA      1 → extract fisbe/<DATASETS>/{train,val}_ppp.tar into
-#                   $SLURM_TMPDIR/ppp_data/<dataset>/{train,val}/ and pass
-#                   --fisbe-root (list mode). Build tars via
+#   STAGE_DATA      1 → extract <dataset dir>/{train,val}_ppp.tar into
+#                   $SLURM_TMPDIR/ppp_data/<category>/<dataset>/{train,val}/ and pass
+#                   --datasets-root (list mode). Build tars via
 #                   sbatch/ppp/prep/prepare_ppp_stage_tars_sbatch.sh
 #                   Leave this off for sqf-packed datasets (1k_v1): extracting
 #                   the tar writes the chunk files out again. Those jobs mount
-#                   fisbe/sqf/<dataset>/*.sqf and the source image automatically.
+#                   <dataset dir>/sqf/ppp/*.sqf and the source images automatically.
 #   ARRAY_MODE      1 → pick sample by SLURM_ARRAY_TASK_ID from DATASETS×SPLIT
 #   DISCARD_PARTIAL 1 → drop incomplete volumes/pred_affs before predict (keeps pred_numinst)
 #   RUN_PRED_METRICS 1 → run diagnose_ppp_pred_metrics.py after predict / before label
@@ -104,9 +105,8 @@ DEFAULT_CONFIG="${DEFAULT_CONFIG:-default_l40s.toml}"
 SETUP_DIR="${SETUP_DIR:-flylight/setups/setup01}"
 # ppp_config_path.py resolves bare config names under ${SETUP_DIR}/configs/.
 export SETUP_DIR
-FISBE_PARENT="${FISBE_PARENT:-${REPO_ROOT}/fisbe}"
-# Completely root kept for legacy scripts; staging uses FISBE_PARENT/<dataset>/.
-FISBE_ROOT="${FISBE_ROOT:-${FISBE_PARENT}/completely}"
+# Datasets: ${DATASETS_ROOT}/<category>/<name> (default ${REPO_ROOT}/datasets); dataset_dir <name>.
+source sbatch/datasets.sh
 # Empty → derive per split from the TOMLs (datasets_for).
 DATASETS="${DATASETS:-}"
 DEFAULT_SAMPLE="${DEFAULT_SAMPLE:-completely/R22C03-20180918_66_J2}"
@@ -151,7 +151,7 @@ list_array_samples() {
   for c in ${names}; do
     cfgs+=("${c}")
   done
-  local args=(--split "${split}" --list-samples --fisbe-root "${FISBE_PARENT}")
+  local args=(--split "${split}" --list-samples --datasets-root "${DATASETS_ROOT}")
   local ds="${DATASETS:-${ds_override}}"
   if [[ -n "${ds}" ]]; then
     args+=(--datasets "${ds}")
@@ -232,7 +232,7 @@ if [[ "${NEED_GPU}" == "0" || "${EVALUATE_ONLY}" -eq 1 ]]; then
 fi
 
 # ---- sample / test-data resolution ----
-# Array tasks index sorted {dataset}/{stem} under fisbe/<DATASETS>/<SPLIT>.
+# Array tasks index sorted {dataset}/{stem} under datasets/<category>/<DATASETS>/<SPLIT>.
 # Infer (val and test): list mode — namespaced SAMPLE, omit --test-data, pass
 # --split so run_ppp retargets list-mode discovery + output folder.
 # Single-sample predict/label: default SAMPLE when unset (evaluate may leave empty).
@@ -378,8 +378,8 @@ fi
 
 # ---- optional train/val staging ----
 # Extract per-dataset tars onto node-local SSD as:
-#   $SLURM_TMPDIR/ppp_data/<dataset>/{train,val}/
-# then pass --fisbe-root so list mode stays on (no --train-data/--val-data).
+#   $SLURM_TMPDIR/ppp_data/<category>/<dataset>/{train,val}/   (mirrors datasets/)
+# then pass --datasets-root so list mode stays on (no --train-data/--val-data).
 
 STAGE_ROOT=""
 BIND_ARGS=()
@@ -402,17 +402,20 @@ if [[ "${STAGE_DATA}" == "1" ]]; then
   for _ds in ${_ds_raw}; do
     _ds="${_ds// /}"
     [[ -n "${_ds}" ]] || continue
-    TRAIN_TAR="${FISBE_PARENT}/${_ds}/train_ppp.tar"
-    VAL_TAR="${FISBE_PARENT}/${_ds}/val_ppp.tar"
+    _ds_dir="$(dataset_dir "${_ds}")" || exit 1
+    # Same <category>/<name> path under the stage root as under datasets/.
+    _stage_ds="${STAGE_ROOT}/$(basename "$(dirname "${_ds_dir}")")/${_ds}"
+    TRAIN_TAR="${_ds_dir}/train_ppp.tar"
+    VAL_TAR="${_ds_dir}/val_ppp.tar"
     if [[ ! -f "${TRAIN_TAR}" || ! -f "${VAL_TAR}" ]]; then
       echo "Error: missing ${TRAIN_TAR} and/or ${VAL_TAR}" >&2
       echo "Build with: DATASETS=${STAGE_DATASETS} sbatch sbatch/ppp/prep/prepare_ppp_stage_tars_sbatch.sh" >&2
       exit 1
     fi
-    mkdir -p "${STAGE_ROOT}/${_ds}/train" "${STAGE_ROOT}/${_ds}/val"
-    tar -xf "${TRAIN_TAR}" -C "${STAGE_ROOT}/${_ds}/train" &
+    mkdir -p "${_stage_ds}/train" "${_stage_ds}/val"
+    tar -xf "${TRAIN_TAR}" -C "${_stage_ds}/train" &
     _stage_pids+=($!)
-    tar -xf "${VAL_TAR}" -C "${STAGE_ROOT}/${_ds}/val" &
+    tar -xf "${VAL_TAR}" -C "${_stage_ds}/val" &
     _stage_pids+=($!)
   done
   for _pid in "${_stage_pids[@]}"; do
@@ -422,7 +425,7 @@ if [[ "${STAGE_DATA}" == "1" ]]; then
   echo "Staging finished in $((STAGE_T1 - STAGE_T0))s"
   df -h "${SLURM_TMPDIR}"
   BIND_ARGS+=(--bind "${SLURM_TMPDIR}:${SLURM_TMPDIR}")
-  TRAIN_ARGS+=(--fisbe-root "${STAGE_ROOT}")
+  TRAIN_ARGS+=(--datasets-root "${STAGE_ROOT}")
 fi
 
 SIF="/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
@@ -435,19 +438,20 @@ resolve_data_overlays() {
   # Mount source SquashFS images and packed PPP shards for dataset list $1
   # (+ or comma separated). Source images come from volumes/raw symlinks
   # into /synth_MCFO/<name>/. Packed arrays are symlinks into
-  # /synth_MCFO/<dataset>_ppp/ and live in fisbe/sqf/<dataset>/*.sqf.
+  # /synth_MCFO/<dataset>_ppp/ and live in <dataset dir>/sqf/ppp/*.sqf.
   # completely/partly have real files and add nothing.
   local ds_raw="$1"
   local -A mounted=()
-  local ds split raw target name sqf shard shard_dir arr link need_ppp shard_found
+  local ds ds_dir split raw target name sqf shard shard_dir arr link need_ppp shard_found
   DATA_OVERLAY_ARGS=()
   ds_raw="${ds_raw//+/ }"
   ds_raw="${ds_raw//,/ }"
   for ds in ${ds_raw}; do
     ds="${ds// /}"
     [[ -n "${ds}" ]] || continue
+    ds_dir="$(dataset_dir "${ds}")" || exit 1
     for split in train val test; do
-      for raw in "${FISBE_PARENT}/${ds}/${split}/"*.zarr/volumes/raw; do
+      for raw in "${ds_dir}/${split}/"*.zarr/volumes/raw; do
         [[ -L "${raw}" ]] || continue
         target="$(readlink "${raw}")"
         [[ "${target}" =~ ^/synth_MCFO/([^/]+)/ ]] || continue
@@ -467,10 +471,10 @@ resolve_data_overlays() {
         echo "SQF=${sqf} mount=/synth_MCFO/${name}"
       done
     done
-    # fisbe/<dataset>/source_sqf.txt: source images whose raw/gt_instances the
+    # <dataset dir>/source_sqf.txt: source images whose raw/gt_instances the
     # skeleton links into (outside /synth_MCFO, e.g. SWC2IMG's 4 parts that
     # mount at /swc2img_1k_v1). Training reads volumes/gt_instances' shape.
-    src_list="${FISBE_PARENT}/${ds}/source_sqf.txt"
+    src_list="${ds_dir}/source_sqf.txt"
     if [[ -f "${src_list}" ]]; then
       while read -r sqf; do
         [[ -z "${sqf}" || "${sqf}" == \#* ]] && continue
@@ -487,7 +491,7 @@ resolve_data_overlays() {
     need_ppp=0
     for split in train val test; do
       for arr in "${PPP_LINK_ARRAYS[@]}"; do
-        for link in "${FISBE_PARENT}/${ds}/${split}/"*.zarr/volumes/"${arr}"; do
+        for link in "${ds_dir}/${split}/"*.zarr/volumes/"${arr}"; do
           [[ -L "${link}" ]] || continue
           target="$(readlink "${link}")"
           if [[ "${target}" == /synth_MCFO/* ]]; then
@@ -496,7 +500,7 @@ resolve_data_overlays() {
         done
       done
     done
-    shard_dir="${FISBE_PARENT}/sqf/${ds}"
+    shard_dir="${ds_dir}/sqf/ppp"
     shard_found=0
     for shard in "${shard_dir}/"*.sqf; do
       [[ -f "${shard}" ]] || continue

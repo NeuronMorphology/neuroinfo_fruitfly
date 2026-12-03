@@ -19,7 +19,7 @@ def _add_common(
     parser.add_argument(
         "--datasets",
         default="1k_v1,1k_v1_u8",
-        help="Comma-separated folder names under fisbe/ "
+        help="Comma-separated dataset names under datasets/<category>/ "
         "(default: 1k_v1,1k_v1_u8)",
     )
     parser.add_argument(
@@ -45,7 +45,7 @@ def _add_common(
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "dataset",
-        help="Inventory or MIP sqf-backed datasets under fisbe/",
+        help="Inventory or MIP sqf-backed datasets under datasets/<category>/",
     )
     modes = parser.add_subparsers(dest="mode", required=True)
 

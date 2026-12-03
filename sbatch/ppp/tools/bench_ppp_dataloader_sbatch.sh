@@ -25,10 +25,14 @@ set -euo pipefail
 module purge
 cd /scratch/wmz2007/neuroinfo_fruitfly
 
+source sbatch/datasets.sh
+# Stage as <category>/<dataset>/train, the datasets/ layout --datasets-root expects.
 STAGE_ROOT="${SLURM_TMPDIR}/ppp_data"
 for ds in ${BENCH_DATASETS:-completely partly}; do
-  mkdir -p "${STAGE_ROOT}/${ds}/train"
-  tar -xf "fisbe/${ds}/train_ppp.tar" -C "${STAGE_ROOT}/${ds}/train" &
+  ds_dir="$(dataset_dir "${ds}")"
+  stage_ds="${STAGE_ROOT}/$(basename "$(dirname "${ds_dir}")")/${ds}"
+  mkdir -p "${stage_ds}/train"
+  tar -xf "${ds_dir}/train_ppp.tar" -C "${stage_ds}/train" &
 done
 wait
 echo "staged: $(du -sh "${STAGE_ROOT}" | cut -f1)"
@@ -41,7 +45,7 @@ run() {
 }
 # B/C config stack; override e.g. B_CONFIGS="--config ${SETUP}/configs/base/original_default.toml --config ${SETUP}/configs/presets/our-noenc-cs.toml"
 B_CONFIGS="${B_CONFIGS:---config ${SETUP}/configs/base/default_l40s.toml --config ${SETUP}/configs/presets/basic-ppp-noenc-cp.toml}"
-BENCH="python -u ../../sbatch/ppp/tools/bench_ppp_dataloader.py --fisbe-root ${STAGE_ROOT}"
+BENCH="python -u ../../sbatch/ppp/tools/bench_ppp_dataloader.py --datasets-root ${STAGE_ROOT}"
 
 if [[ "${PREFETCH_TEST:-0}" == 1 ]]; then
   echo "######## prefetch: basic_fmaps24_400k, simulated 3.5s GPU step"

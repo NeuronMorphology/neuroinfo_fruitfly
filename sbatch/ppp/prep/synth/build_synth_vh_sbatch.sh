@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build fisbe/<dataset>/{train,val,test} from vh2308 synth_MCFO samples (CPU).
+# Build datasets/synthetic/<dataset>/{train,val,test} from vh2308 synth_MCFO samples (CPU).
 # From repo root:
 #   sbatch sbatch/ppp/prep/synth/build_synth_vh_sbatch.sh
 #   SRC=... OUT=... SAMPLE_LIST=... sbatch sbatch/ppp/prep/synth/build_synth_vh_sbatch.sh
@@ -19,7 +19,7 @@ cd /scratch/wmz2007/neuroinfo_fruitfly
 mkdir -p sbatch/ppp/logs
 
 SRC="${SRC:-/scratch/vh2308/data/synth_MCFO/v1_u8/samples}"
-OUT="${OUT:-/scratch/wmz2007/neuroinfo_fruitfly/fisbe/synth_vh_u8}"
+OUT="${OUT:-/scratch/wmz2007/neuroinfo_fruitfly/datasets/synthetic/synth_vh_u8}"
 SAMPLE_LIST="${SAMPLE_LIST:-/scratch/vh2308/data/synth_MCFO/v1_u8/sample_list_per_split.txt}"
 COPY="${COPY:-0}"
 

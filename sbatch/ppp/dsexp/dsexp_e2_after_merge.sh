@@ -2,6 +2,7 @@
 # After sbatch/ppp/prep/merge_ppp_sqf_sbatch.sh (swc2img_1k_v1, 45 shards -> 15): swap the merged images in,
 # check a container with the full EXP 2 overlay set starts and sees the 788 train volumes, then resubmit
 # EXP 2.1 / 2.2 (gaurav-data_n1000 / _n500; first submissions 22453746/47 failed at ~50 overlays).
+# Historical one-off (run 2026-11-10, before the datasets/ move): fisbe/... paths below are the old layout.
 # Then delete the old 45 shards (fisbe/sqf/swc2img_1k_v1_batches, ~538 GB; /scratch was at 4.09 of 5 TB) -- only after
 # the per-file count of the old shards equals the merged images' and the container check passed. They can be rebuilt
 # from the SWC2IMG source parts (build_swc2img_skeleton.py + pack_ppp_sqf_sbatch.sh, ~1 h).

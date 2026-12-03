@@ -224,7 +224,7 @@ count_zarrs() {
   # Uses DATASETS override when set; else TOML *_datasets. Same first-N as
   # list_array_samples / run_ppp.list_dataset_samples.
   local split="$1"
-  local args=("--split" "${split}" "--count" "--fisbe-root" "${REPO_ROOT}/fisbe")
+  local args=("--split" "${split}" "--count" "--datasets-root" "${REPO_ROOT}/datasets")
   if [[ -n "${DATASETS}" ]]; then
     args+=(--datasets "${DATASETS}")
   fi
@@ -261,7 +261,7 @@ submit_array_split() {
   ds="${DATASETS:-$(datasets_from_configs "${split}")}"
   n=$(count_zarrs "${split}")
   if (( n < 1 )); then
-    echo "Error: no .zarr under fisbe/{${ds//+/,}}/${split}" >&2
+    echo "Error: no .zarr under datasets/<category>/{${ds//+/,}}/${split}" >&2
     exit 1
   fi
   last=$((n - 1))

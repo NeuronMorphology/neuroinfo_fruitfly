@@ -2,7 +2,7 @@
 
 All data volumes for this repo, grouped by where they come from. Only this README is tracked in git
 (`.gitignore`: `datasets/*`, `!datasets/README.md`). Created 2026-12-01 by moving everything out of
-the old flat `fisbe/` dir, which is now only a compatibility shim (see the last section).
+the old flat `fisbe/` dir (removed 2026-12-03, see the last section).
 
 ## Layout and conventions
 
@@ -76,37 +76,28 @@ All built with `flylight-mcfo` (configs in `data_download_methods/configs/`, rec
 | `nnssl_raw`, `nnssl_preprocessed` | `Dataset601_FISBeCompletelyMAE`, `602_FISBeMAE20x`, `603_FISBeMAE20x12b` (image paths in JSON use `$nnssl_raw` / `$nnssl_preprocessed`) | `nnssl_work_folder/*_to_nnssl.py` via `sbatch/nnssl/`; [`md_guides/nnssl/nnssl_fisbe.md`](../md_guides/nnssl/nnssl_fisbe.md) |
 | `biapy-no-aug-zarr` | `completely` as BiaPy ZYXC raw/label zarrs | `biapy_work_folder/biapy_prep_main.py` |
 | `biapy-1k_v1_u8-zarr` | deleted synthetic `1k_v1_u8` in BiaPy format; `test_remaining*` link into `test/` | `sbatch/biapy/biapy_prep_1k_sbatch.sh`; [`md_guides/biapy/biapy_1k_v1_u8.md`](../md_guides/biapy/biapy_1k_v1_u8.md) |
-| `fg_points` | PPP foreground-point CSVs per dataset (`simple_v2` → `/simple_v2/fg_points`) | `prepare_fg_points_csv.py` / synthetic generator |
+| `fg_points` | PPP foreground-point CSVs, `fg_points/<name>/<stem>.csv` (`simple_v2` → `/simple_v2/fg_points`) | `sbatch/ppp/prep/prepare_fg_points_sbatch.sh` (`prepare_fg_points_csv.py`) / synthetic generator |
 
 Env defaults pointing here: `sbatch/nnunet/nnunet_common.sh` (`nnUNet_raw`, `nnUNet_preprocessed`),
 `sbatch/nnssl/nnssl_common.sh` (`nnssl_raw`, `nnssl_preprocessed`, ...). Some files store old
 `fisbe/...` paths as provenance only: nnssl `valid_imgs.json`, `dataset_info.source` and checkpoint `data.pkl`.
 Nothing reads them at runtime.
 
-## Legacy `fisbe/` and the PatchPerPix follow-up
+## PatchPerPix on `datasets/` (legacy `fisbe/` removed)
 
-`fisbe/` now contains only relative symlinks into `datasets/` (`fisbe/completely -> ../datasets/fisbe/completely`,
-`fisbe/sqf/simple_v2_src -> ../../datasets/synthetic/simple_v2/sqf`, ...) plus `COMPAT_README.md`. It keeps old
-paths working for:
+Since 2026-12-03 PatchPerPix resolves datasets here like everything else:
 
-- **PatchPerPix** (on hold). Its code was not updated: `sbatch/ppp/`, `PatchPerPix-novabro/experiments/`
-  and the setup01 TOMLs still treat `fisbe/` as one root holding `<name>/{train,val,test}`.
-- jobs submitted before 2026-12-01, whose batch scripts are frozen copies (e.g. nnU-Net decode-eval array 25332838).
-- old records (`metrics/ppp_summaries/*/config.toml`, logs, historical guides).
+- Python: `PatchPerPix-novabro/experiments/flylight/dataset_paths.py` (`find_dataset_dir`, `datasets_root`),
+  used by `run_ppp.py`, `setup01/{predict_no_gp,val_ckpts}.py`, `flylight/prepare_*.py` and
+  `sbatch/ppp/ppp_datasets.py`. Configs set `[data] datasets_root` (default `<repo>/datasets`) plus
+  `train/val/test_datasets` names; the CLI override is `run_ppp.py --datasets-root`.
+- bash: `sbatch/ppp/` jobs (`ppp_job.sh`, `val_ckpts_sbatch.sh`, `prep/*`) use `dataset_dir`.
+- PPP-packed shards (`pack_ppp_sqf_sbatch.sh`) go to `<dataset>/sqf/ppp/batch_*.sqf` (kept apart from a
+  dataset's own source parts in `<dataset>/sqf/`); stage tars are `<dataset>/{train,val}_ppp.tar`, and
+  `STAGE_DATA=1` extracts them to `$SLURM_TMPDIR/ppp_data/<category>/<dataset>/`.
+- fg-point CSVs: `datasets/derived/fg_points/<name>/<stem>.csv` (`prepare_fg_points_csv.py --splits <name>/<split>`).
+- Old experiment configs that still say `fisbe_root = <repo>/fisbe` are mapped to `<repo>/datasets` at load time.
 
-**Never write new data under `fisbe/`.** When PPP resumes, do this **before** regenerating any PPP data:
-
-1. Resolve dataset names through `datasets/{fisbe,synthetic,flylight}/<name>` in place of
-   `join(fisbe_root, name, split)`: `sbatch/ppp/ppp_datasets.py`, `PatchPerPix-novabro/experiments/run_ppp.py`,
-   `setups/setup01/{predict_no_gp,val_ckpts}.py`, `flylight/prepare_*.py`.
-2. Fix the fg-points naming: `prepare_fg_points_csv.py:80` names the CSV dir after the first path
-   component, `train.py:984,1053` reads it by the leaf name. Put CSVs in `datasets/derived/fg_points/<name>`.
-3. Use `dataset_dir` (`sbatch/datasets.sh`) at the one-level `$FISBE_PARENT/<ds>` sites in `sbatch/ppp/`
-   (`ppp_job.sh`, `val_ckpts_sbatch.sh`, `prep/*`). PPP shards go to `<dataset>/sqf/` instead of `fisbe/sqf/<ds>`.
-4. Rewrite the absolute TOML paths: `fisbe_root`, `fg_csv_folder`, `train/val/test_data` in
-   `setups/setup01/configs/{base,presets,archive}/`. `configs/data/datasets_test_synthetic.toml` names a
-   dataset `synthetic` that came from the removed lm2lineage/mcfo_sim install (2026-12-01) and does not exist;
-   drop that overlay.
-5. Update `PatchPerPix-novabro/CODEBASE.md`, then commit + push the submodule and bump the gitlink.
-6. Grep for live `fisbe/` references (only records may remain), confirm no queued job still uses
-   one, then `rm -r fisbe/`.
+`fisbe/` (the 2026-12-01 symlink shim) was deleted on 2026-12-03. Only records still mention `fisbe/...` paths
+(`metrics/ppp_summaries/*/config.toml`, logs, `md_guides/ppp/historical/`, `sbatch/ppp/dsexp/dsexp_e2_after_merge.sh`).
+Never recreate it; write data under `datasets/<category>/<name>`.

@@ -20,4 +20,4 @@ singularity exec \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c 'source /ext3/env.sh; conda activate ppp; \
   python -u PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
-    --fisbe-root fisbe --opening-radius 1 --overwrite'
+    --datasets-root datasets --opening-radius 1 --overwrite'

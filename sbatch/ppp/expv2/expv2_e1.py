@@ -44,6 +44,8 @@ STATE_DIR = os.path.join(METRICS, "expv2_e1")
 STATE = os.path.join(STATE_DIR, "state.json")
 STATUS_MD = os.path.join(REPO, "md_guides", "experiments", "experiment_v2_exp1_status.md")
 LOGS = os.path.join(REPO, "sbatch", "ppp", "logs")
+sys.path.insert(0, os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight"))
+from dataset_paths import datasets_root, dataset_split_dir  # noqa: E402
 CFG_DIR = os.path.join(REPO, "PatchPerPix-novabro", "experiments", "flylight", "setups", "setup01",
                        "configs", "exp", "expv2")
 SIF = "/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
@@ -420,7 +422,8 @@ def hours(t):
 
 def data_desc(c, split):
     ds = cfg(c, f"data.{split}_datasets") or []
-    total = sum(len(glob.glob(os.path.join(cfg(c, "data.fisbe_root"), d, split, "*.zarr"))) for d in ds)
+    root = datasets_root({"datasets_root": cfg(c, "data.datasets_root"), "fisbe_root": cfg(c, "data.fisbe_root")})
+    total = sum(len(glob.glob(os.path.join(dataset_split_dir(root, d, split), "*.zarr"))) for d in ds)
     cap = cfg(c, f"data.max_{split}_samples") if split != "test" else None
     used = min(total, cap) if cap else total
     return f"{', '.join(ds)} {split}: {used} vols" + (f" (first {used} of {total})" if used < total else "")

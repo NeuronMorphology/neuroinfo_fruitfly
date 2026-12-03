@@ -9,13 +9,16 @@
 #   SQF_OVERLAY_ARGS  extra singularity --overlay arguments (may be empty)
 #   SQF_MOUNT_CHECK   bash snippet; require /synth_MCFO/<name>/samples
 #
-# Exits 1 if a volumes/raw symlink under fisbe/<dataset>/{train,val,test}
-# points at /synth_MCFO/<name>/ and that image is not being mounted.
+# Exits 1 if a volumes/raw symlink under <dataset dir>/{train,val,test}
+# (datasets/<category>/<dataset>, see sbatch/datasets.sh) points at
+# /synth_MCFO/<name>/ and that image is not being mounted.
 
 SQF_ROOT="/scratch/vh2308/data/synth_MCFO"
+# shellcheck source=sbatch/datasets.sh
+source sbatch/datasets.sh
 
 sqf_resolve_overlays() {
-  local root_real sqf sqf_real name ds split raw target link_name
+  local root_real sqf sqf_real name ds ds_dir split raw target link_name
   local -a sqf_list=()
   local -a dataset_names=()
   local -A seen_sqf=()
@@ -81,8 +84,9 @@ sqf_resolve_overlays() {
   for ds in "${dataset_names[@]}"; do
     ds="${ds// /}"
     [[ -n "${ds}" ]] || continue
+    ds_dir="$(dataset_dir "${ds}")" || exit 1
     for split in train val test; do
-      for raw in "fisbe/${ds}/${split}/"*.zarr/volumes/raw; do
+      for raw in "${ds_dir}/${split}/"*.zarr/volumes/raw; do
         [[ -L "${raw}" ]] || continue
         target=$(readlink "${raw}")
         if [[ "${target}" =~ ^/synth_MCFO/([^/]+)/ ]]; then

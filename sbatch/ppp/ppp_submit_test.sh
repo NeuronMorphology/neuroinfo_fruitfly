@@ -58,7 +58,7 @@ Flags:
                            (default completely/R22C03-20180918_66_J2)
   --split val|test[,…]     FISBe split(s) + output dir (comma-capable).
                            Infer jobs omit --test-data; run_ppp gets --split.
-  --datasets A,B           Override dataset folders under fisbe/. Default: from
+  --datasets A,B           Override dataset names (datasets/<category>/<name>). Default: from
                            the TOMLs (<split>_datasets). Applies to both val and
                            test arrays; run_ppp errors if a listed dir is missing.
   --stage all|predict|decode|label|legacy   array stage (default all)

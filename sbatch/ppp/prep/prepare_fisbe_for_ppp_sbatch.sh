@@ -19,6 +19,8 @@ set -euo pipefail
 module purge
 cd /scratch/wmz2007/neuroinfo_fruitfly
 mkdir -p sbatch/ppp/logs
+# shellcheck source=sbatch/datasets.sh
+source sbatch/datasets.sh  # dataset_dir <name> -> datasets/<category>/<name>
 
 DATASETS="${DATASETS:-partly}"
 OVERWRITE="${OVERWRITE:-1}"
@@ -33,8 +35,9 @@ if [[ "${ALLOW_LOOSE}" != "1" ]]; then
     [[ -n "${_ds}" ]] || continue
     [[ -f "/scratch/vh2308/data/synth_MCFO/${_ds}.sqf" ]] || continue
     _n=0
+    _ds_dir="$(dataset_dir "${_ds}")" || exit 1
     for _split in train val test; do
-      _dir="fisbe/${_ds}/${_split}"
+      _dir="${_ds_dir}/${_split}"
       [[ -d "${_dir}" ]] || continue
       for _z in "${_dir}/"*.zarr; do
         [[ -d "${_z}" ]] && _n=$((_n + 1))
@@ -65,5 +68,5 @@ singularity exec \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
   /bin/bash -c "source /ext3/env.sh; conda activate ppp; ${SQF_MOUNT_CHECK}\
   python -u PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
-    --fisbe-root fisbe --opening-radius 1 --datasets ${DATASETS} \
+    --datasets-root datasets --opening-radius 1 --datasets ${DATASETS} \
     --clipmax ${CLIPMAX} ${OVERWRITE_FLAG}"

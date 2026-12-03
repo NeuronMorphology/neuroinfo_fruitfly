@@ -23,7 +23,7 @@ share the FISBe data and the HPC environment.
 | [`evaluate-instance-segmentation/`](evaluate-instance-segmentation/) | Upstream eval tooling (`evalinstseg`) |
 | `metrics/` | Run outputs (gitignored): `metrics/ppp/`, `metrics/biapy/` |
 | `env/` | Singularity ext3 overlays (gitignored) |
-| `fisbe/` | Dataset (gitignored) |
+| `datasets/` | All data, `datasets/<category>/<name>/` (gitignored except [`datasets/README.md`](datasets/README.md)) |
 
 ## HPC / containers (required)
 
@@ -59,7 +59,7 @@ Upstream installs (inside the matching overlay):
 
 All data lives under `datasets/<category>/<name>/` with categories `fisbe` (FISBe real + GT), `synthetic`
 and `flylight` (FlyLight MCFO, no GT), plus `datasets/derived/` for tool-formatted copies. The catalog and
-conventions are in [`datasets/README.md`](datasets/README.md). `fisbe/` is only a symlink shim kept for PatchPerPix.
+conventions are in [`datasets/README.md`](datasets/README.md). The old top-level `fisbe/` dir is gone (2026-12-03); PatchPerPix reads `datasets/` too.
 
 Volumes are **Zarr, CZYX**, under `datasets/fisbe/completely/{train,val,test}/` (and `datasets/fisbe/partly/`).
 The split manifest is `datasets/fisbe/sample_list_per_split.txt`.
@@ -97,7 +97,7 @@ pip install 'pycuda<=2024.1.2'
 
 # Add FISBe arrays expected by PPP (raw_normalized, gt_instances_rm_5, …)
 python3 PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py \
-  --fisbe-root fisbe --opening-radius 1
+  --datasets-root datasets --opening-radius 1
 ```
 
 ### Run (SLURM)

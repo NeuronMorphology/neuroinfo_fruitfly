@@ -36,7 +36,7 @@ Presets (= TOML stem in setup01/configs/presets/; rows in ppp_submit_common.sh):
 
 Flags:
   --id EXP_ID              Override experiment id (default from preset)
-  --datasets A,B           Override dataset folders under fisbe/. Default: from
+  --datasets A,B           Override dataset names (datasets/<category>/<name>). Default: from
                            the TOMLs (train_datasets + val_datasets).
   --base FILE.toml         Base config
   --config FILE.toml       Extra overlay (repeatable)

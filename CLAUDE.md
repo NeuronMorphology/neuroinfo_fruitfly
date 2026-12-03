@@ -62,10 +62,10 @@ submit from `/scratch/wmz2007/neuroinfo_fruitfly`, not from inside `sbatch/`.
 (`fisbe/sqf/1k_v1.1`, `swc2img_1k_v1`), simple_v1 and the `raw_normalized` arrays in completely/partly were
 deleted — regenerate them before resuming.
 
-**PPP still reads data through `fisbe/`.** Since 2026-12-01 `fisbe/` holds only relative symlinks into `datasets/`
-(see Data below); PPP code (`sbatch/ppp/`, `PatchPerPix-novabro/experiments/`, setup01 TOMLs) was deliberately
-not updated and keeps resolving `fisbe/<name>` through that shim. Before regenerating any PPP data, work through the
-PPP checklist at the end of `datasets/README.md` (resolver, fg-points naming, TOML paths), then delete `fisbe/`.
+**PPP reads `datasets/` directly** (since 2026-12-03): configs name datasets (`train/val/test_datasets`) under
+`[data] datasets_root`, resolved by `PatchPerPix-novabro/experiments/flylight/dataset_paths.py` (bash: `dataset_dir`).
+PPP-packed shards go to `<dataset>/sqf/ppp/`, fg-point CSVs to `datasets/derived/fg_points/<name>/`. The old
+`fisbe/` symlink shim was deleted 2026-12-03; `fisbe/...` paths survive only in records (old configs are remapped at load).
 
 **Forks as submodules.** `PatchPerPix-novabro/` → `NovaBro/PatchPerPix-novabro`, branch `fisbe`
 (`upstream` = Kainmueller-Lab/PatchPerPix), `nnssl-novabro/` → `NovaBro/nnssl-novabro`, branch `fisbe-mae`
@@ -93,7 +93,7 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
 - Resume / re-run a specific experiment with `-id ppp_experiments/<exp_id>` (optionally
   `--run_from_exp`, `--checkpoint <N>` or `--test-checkpoint last`).
 - Data prep is a separate one-time step:
-  `python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py --fisbe-root fisbe --opening-radius 1`
+  `python PatchPerPix-novabro/experiments/flylight/prepare_fisbe_for_ppp.py --datasets-root datasets --datasets completely --opening-radius 1`
 - The learning side (PyTorch + gunpowder, in `experiments/`) and the assembly side (CUDA graph
   algorithm, in `PatchPerPix-novabro/PatchPerPix/vote_instances/`) communicate **only through Zarr files on disk**.
 
@@ -144,8 +144,8 @@ conventions and one table per dataset). Layout: `datasets/<category>/<name>/{tra
 tool-formatted copies (`nnUNet_*`, `nnssl_*`, `biapy-*`, `fg_points`) go in `datasets/derived/`. Dataset names are
 unique across categories and code refers to them by bare name: in bash, `source sbatch/datasets.sh;
 dataset_dir <name>`. A SquashFS-packed dataset keeps its parts in `<name>/sqf/` and lists them in
-`<name>/source_sqf.txt`. Keep symlinks inside a dataset relative. Never write new data under `fisbe/` (compat shim
-for PPP only, see PatchPerPix above).
+`<name>/source_sqf.txt`. Keep symlinks inside a dataset relative. Never recreate the old top-level `fisbe/`
+dir (deleted 2026-12-03, see PatchPerPix above).
 
 FISBe itself: download via the `nohup curl … zenodo …` recipe in `README.md`. Volumes are **Zarr, CZYX layout**,
 split into `train/`/`val/`/`test/` under `datasets/fisbe/completely/` (and `datasets/fisbe/partly/`). PatchPerPix prep adds arrays

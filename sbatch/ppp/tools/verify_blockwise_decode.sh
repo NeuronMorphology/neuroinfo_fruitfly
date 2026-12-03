@@ -57,7 +57,7 @@ python3 -u run_ppp.py --setup setup01 \
   --checkpoint 15000 \
   --sample ${VERIFY_SAMPLE} \
   --split val \
-  --test-data /scratch/wmz2007/neuroinfo_fruitfly/fisbe/completely/val
+  --test-data /scratch/wmz2007/neuroinfo_fruitfly/datasets/fisbe/completely/val
 "
 T1=$(date +%s)
 echo "decode wall seconds: $((T1 - T0))"

@@ -4,7 +4,8 @@
 #
 # Each argument is one run:  EXP_ID:DATASET[+DATASET...][:OUT_SUBDIR]
 #   EXP_ID      dir under metrics/ppp/
-#   DATASET     fisbe/<dataset> whose val split to evaluate -> val_metrics_<dataset>.csv
+#   DATASET     dataset name (datasets/<category>/<name>) whose val split to evaluate
+#               -> val_metrics_<dataset>.csv
 #   OUT_SUBDIR  optional, under <exp>/train/ (default: <exp>/train itself)
 #
 # Submit from the repo root, e.g.:
@@ -37,7 +38,8 @@ if (( $# < 1 )); then
   exit 1
 fi
 
-FISBE_PARENT="${FISBE_PARENT:-${REPO_ROOT}/fisbe}"
+# Datasets: ${DATASETS_ROOT}/<category>/<name> (default ${REPO_ROOT}/datasets); dataset_dir <name>.
+source sbatch/datasets.sh
 SIF="/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
 OVERLAY="env/ppp.ext3:ro"
 SQF_ROOT="/scratch/vh2308/data/synth_MCFO"
@@ -50,19 +52,20 @@ resolve_data_overlays() {
   # Mount source SquashFS images and packed PPP shards for dataset list $1
   # (+ or comma separated). Source images come from volumes/raw symlinks
   # into /synth_MCFO/<name>/. Packed arrays are symlinks into
-  # /synth_MCFO/<dataset>_ppp/ and live in fisbe/sqf/<dataset>/*.sqf.
+  # /synth_MCFO/<dataset>_ppp/ and live in <dataset dir>/sqf/ppp/*.sqf.
   # completely/partly have real files and add nothing.
   local ds_raw="$1"
   local -A mounted=()
-  local ds split raw target name sqf shard shard_dir arr link need_ppp shard_found
+  local ds ds_dir split raw target name sqf shard shard_dir arr link need_ppp shard_found
   DATA_OVERLAY_ARGS=()
   ds_raw="${ds_raw//+/ }"
   ds_raw="${ds_raw//,/ }"
   for ds in ${ds_raw}; do
     ds="${ds// /}"
     [[ -n "${ds}" ]] || continue
+    ds_dir="$(dataset_dir "${ds}")" || exit 1
     for split in train val test; do
-      for raw in "${FISBE_PARENT}/${ds}/${split}/"*.zarr/volumes/raw; do
+      for raw in "${ds_dir}/${split}/"*.zarr/volumes/raw; do
         [[ -L "${raw}" ]] || continue
         target="$(readlink "${raw}")"
         [[ "${target}" =~ ^/synth_MCFO/([^/]+)/ ]] || continue
@@ -82,7 +85,7 @@ resolve_data_overlays() {
         echo "SQF=${sqf} mount=/synth_MCFO/${name}"
       done
     done
-    src_list="${FISBE_PARENT}/${ds}/source_sqf.txt"
+    src_list="${ds_dir}/source_sqf.txt"
     if [[ -f "${src_list}" ]]; then
       while read -r sqf; do
         [[ -z "${sqf}" || "${sqf}" == \#* ]] && continue
@@ -99,7 +102,7 @@ resolve_data_overlays() {
     need_ppp=0
     for split in train val test; do
       for arr in "${PPP_LINK_ARRAYS[@]}"; do
-        for link in "${FISBE_PARENT}/${ds}/${split}/"*.zarr/volumes/"${arr}"; do
+        for link in "${ds_dir}/${split}/"*.zarr/volumes/"${arr}"; do
           [[ -L "${link}" ]] || continue
           target="$(readlink "${link}")"
           if [[ "${target}" == /synth_MCFO/* ]]; then
@@ -108,7 +111,7 @@ resolve_data_overlays() {
         done
       done
     done
-    shard_dir="${FISBE_PARENT}/sqf/${ds}"
+    shard_dir="${ds_dir}/sqf/ppp"
     shard_found=0
     for shard in "${shard_dir}/"*.sqf; do
       [[ -f "${shard}" ]] || continue

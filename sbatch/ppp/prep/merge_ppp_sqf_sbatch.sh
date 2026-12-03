@@ -1,12 +1,13 @@
 #!/bin/bash
-# Merge the packed PPP shards fisbe/sqf/<DATASETS>/batch_*.sqf into fewer, larger images (GROUP shards each).
+# Merge the packed PPP shards <ds dir>/sqf/ppp/batch_*.sqf into fewer, larger images (GROUP shards each).
+#   <ds dir> = datasets/<category>/<DATASETS> (sbatch/datasets.sh dataset_dir).
 # Why: a job mounts every shard as one --overlay; at ~50 overlays apptainer fails with
 #   "mount /dev->/dev error: ... destination /dev doesn't exist in container" (43 still worked; 2026-11-10,
 #   swc2img_1k_v1: ext3 + 4 source parts + 45 shards). The image layout is unchanged (/synth_MCFO/<ds>_ppp/...),
-#   so the fisbe/<ds> symlinks stay valid.
+#   so the <ds dir> symlinks stay valid.
 # Each array task unsquashfs's its GROUP shards into $SLURM_TMPDIR (merged tree) and mksquashfs's it into
-#   fisbe/sqf/<DATASETS>_merged/merged_XXXX.sqf. Swap the directories by hand after every task succeeded:
-#   mv fisbe/sqf/<ds> fisbe/sqf/<ds>_batches && mv fisbe/sqf/<ds>_merged fisbe/sqf/<ds>
+#   <ds dir>/sqf/ppp_merged/merged_XXXX.sqf. Swap the directories by hand after every task succeeded:
+#   mv <ds dir>/sqf/ppp <ds dir>/sqf/ppp_batches && mv <ds dir>/sqf/ppp_merged <ds dir>/sqf/ppp
 # From repo root (submits the array):
 #   GROUP=3 DATASETS=swc2img_1k_v1 sbatch sbatch/ppp/prep/merge_ppp_sqf_sbatch.sh
 #SBATCH --job-name=ppp_merge_sqf
@@ -20,10 +21,13 @@
 
 set -euo pipefail
 cd /scratch/wmz2007/neuroinfo_fruitfly
-DATASETS="${DATASETS:?DATASETS is required (a folder under fisbe/sqf/)}"
+DATASETS="${DATASETS:?DATASETS is required (a dataset with <ds dir>/sqf/ppp/batch_*.sqf)}"
 GROUP="${GROUP:-3}"
-SRC_DIR="fisbe/sqf/${DATASETS}"
-OUT_DIR="fisbe/sqf/${DATASETS}_merged"
+# shellcheck source=sbatch/datasets.sh
+source sbatch/datasets.sh
+DS_DIR="$(dataset_dir "${DATASETS}")"
+SRC_DIR="${DS_DIR}/sqf/ppp"
+OUT_DIR="${DS_DIR}/sqf/ppp_merged"
 UTILS="$(ls -d /share/apps/apptainer/*/x86_64/utils/bin 2>/dev/null | sort -V | tail -1)"
 mapfile -t SHARDS < <(ls "${SRC_DIR}"/batch_*.sqf)
 n_groups=$(( (${#SHARDS[@]} + GROUP - 1) / GROUP ))

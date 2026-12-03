@@ -10,7 +10,7 @@
 #     sbatch sbatch/ppp/prep/synth/inspect_sqf_dataset_sbatch.sh
 # Smoke-test one val brain before scanning both datasets. Prepared arrays
 # (raw_normalized, gt_instances_rm_5, gt_numinst, gt_fg_rm_5) are read from
-# fisbe/sqf/<dataset>/*.sqf when those symlinks point at /synth_MCFO/.
+# datasets/<category>/<dataset>/sqf/ppp/*.sqf when those symlinks point at /synth_MCFO/.
 #SBATCH --job-name=ppp_inspect_sqf
 #SBATCH --account=torch_pr_61_general
 #SBATCH --cpus-per-task=4
@@ -24,6 +24,8 @@ set -euo pipefail
 module purge
 cd /scratch/wmz2007/neuroinfo_fruitfly
 mkdir -p sbatch/ppp/logs imaging_helpers_hpc/output
+# shellcheck source=sbatch/datasets.sh
+source sbatch/datasets.sh  # dataset_dir <name> -> datasets/<category>/<name>
 
 DATASETS="${DATASETS:-1k_v1,1k_v1_u8}"
 MODE="${MODE:-inventory}"
@@ -102,10 +104,11 @@ for ds in "${dataset_names[@]}"; do
 
   # Packed PPP arrays are symlinks into /synth_MCFO/<dataset>_ppp/.
   PPP_LINK_ARRAYS=(raw_normalized gt_instances_rm_5 gt_numinst gt_fg_rm_5)
+  ds_dir="$(dataset_dir "${ds}")" || exit 1
   need_ppp=0
   for split in train val test; do
     for arr in "${PPP_LINK_ARRAYS[@]}"; do
-      for link in "fisbe/${ds}/${split}/"*.zarr/volumes/"${arr}"; do
+      for link in "${ds_dir}/${split}/"*.zarr/volumes/"${arr}"; do
         [[ -L "${link}" ]] || continue
         target="$(readlink "${link}")"
         if [[ "${target}" == /synth_MCFO/* ]]; then
@@ -114,7 +117,7 @@ for ds in "${dataset_names[@]}"; do
       done
     done
   done
-  shard_dir="fisbe/sqf/${ds}"
+  shard_dir="${ds_dir}/sqf/ppp"
   shard_found=0
   for shard in "${shard_dir}/"*.sqf; do
     [[ -f "${shard}" ]] || continue
@@ -154,6 +157,7 @@ source /ext3/env.sh
 conda activate ppp
 set -uo pipefail
 cd /scratch/wmz2007/neuroinfo_fruitfly
+source sbatch/datasets.sh
 export MPLBACKEND=Agg
 MODE="$1"
 DATASETS="$2"
@@ -173,10 +177,11 @@ for name in "${names[@]}"; do
   if [[ "${MODE}" != "mip" ]]; then
     continue
   fi
+  name_dir="$(dataset_dir "${name}")" || exit 1
   need_ppp=0
   for split in train val test; do
     for arr in "${PPP_LINK_ARRAYS[@]}"; do
-      for link in "fisbe/${name}/${split}/"*.zarr/volumes/"${arr}"; do
+      for link in "${name_dir}/${split}/"*.zarr/volumes/"${arr}"; do
         [[ -L "${link}" ]] || continue
         target="$(readlink "${link}")"
         if [[ "${target}" == /synth_MCFO/* ]]; then

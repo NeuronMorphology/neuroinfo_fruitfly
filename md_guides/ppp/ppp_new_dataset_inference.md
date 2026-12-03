@@ -1,6 +1,6 @@
 # Inference on a new dataset (e.g. himanshu)
 
-Run PatchPerPix **predict → label** on a folder under `fisbe/` using an
+Run PatchPerPix **predict → label** on a folder under `datasets/<category>/` using an
 already-trained checkpoint. Worked example: **himanshu** (split-line MCFO, test-only,
 raw-only — no GT; dataset details in [`md_guides/dataset/himanshu.md`](../dataset/himanshu.md)).
 
@@ -19,7 +19,7 @@ Submit from the **repo root**. GPU work goes through
 ```mermaid
 flowchart TD
   rawSrc[raw_source] --> prep[prepare_to_zarr]
-  prep --> layout["fisbe/NAME/test/*.zarr"]
+  prep --> layout["datasets/flylight/NAME/test/*.zarr"]
   layout --> register[KNOWN_DATASETS_plus_TOML]
   register --> submit["ppp_submit_test array --stage legacy"]
   submit --> pred[predict]
@@ -42,7 +42,7 @@ List-mode infer expects:
 
 | Requirement | Detail |
 |-------------|--------|
-| Path | `fisbe/<name>/test/<stem>.zarr` |
+| Path | `datasets/<category>/<name>/test/<stem>.zarr` |
 | Arrays | `volumes/raw` (u2) + `volumes/raw_normalized` (f4, e.g. clip / clipmax) |
 | Sample IDs | Always `{dataset}/{stem}` (flat stems are rejected) |
 | Optional | Root attrs `voxel_size_um` (web falls back per dataset if missing) |
@@ -66,20 +66,20 @@ Details: [`md_guides/dataset/himanshu.md`](../dataset/himanshu.md) §4.
    one fly per line with a 3-colour image at both 20x and 63x. Receipt:
    `data_download_methods/receipts/choosing/`.
 2. `download` fetches the picks to `downloads/<release>/<SS>/`.
-3. `convert` writes `fisbe/<name>/test/*.zarr` at the **native voxel size** unless
+3. `convert` writes `datasets/<category>/<name>/test/*.zarr` at the **native voxel size** unless
    `convert.voxel_size_um` is set.
 
-`himanshu_20x.yaml` → `fisbe/himanshu_20x/test` (0.52 × 0.52 × 1.0 µm; SS47398 0.59 × 0.59 × 1.0 µm).
+`himanshu_20x.yaml` → `datasets/flylight/himanshu_20x/test` (0.52 × 0.52 × 1.0 µm; SS47398 0.59 × 0.59 × 1.0 µm).
 
 ```bash
 C=data_download_methods/configs/himanshu_20x.yaml
 CONFIG=$C STAGE=select sbatch sbatch/data/flylight_mcfo_sbatch.sh                 # picks + sizes only
 CONFIG=$C STAGE=all SET="select.max_lines=1" sbatch sbatch/data/flylight_mcfo_sbatch.sh   # smoke (1 stack)
-CONFIG=$C STAGE=all sbatch sbatch/data/flylight_mcfo_sbatch.sh                    # all 20 -> fisbe/himanshu_20x/test
+CONFIG=$C STAGE=all sbatch sbatch/data/flylight_mcfo_sbatch.sh                    # all 20 -> datasets/flylight/himanshu_20x/test
 ```
 
 **Generic new source:** produce the same zarr contract under
-`fisbe/<name>/test/`. You do not need `prepare_fisbe_for_ppp` unless you also
+`datasets/<category>/<name>/test/`. You do not need `prepare_fisbe_for_ppp` unless you also
 have GT instances to score.
 
 ### Optional: resample to the FISBe voxel size (himanshu → himanshu_r044)
@@ -90,11 +90,11 @@ XY and the volumes are ~6× larger than needed. The 63x set was resampled before
 (20x is run at its native grid first):
 
 With flylight-mcfo, resampling is part of `convert`: a config with `select.objective: 63x`,
-`convert.out: fisbe/himanshu_r044/test` and `convert.voxel_size_um: 0.44`. Per channel,
+`convert.out: datasets/flylight/himanshu_r044/test` and `convert.voxel_size_um: 0.44`. Per channel,
 `skimage.transform.resize(order=1, anti_aliasing=True)` runs on the 12-bit data before the bit depth
 and normalization are applied. Root attrs: `voxel_size_um = [0.44]*3`, `effective_voxel_size_um`,
 `source_voxel_size_um`, `source_shape`, `resampled_from`. Existing outputs are skipped
-(`convert.overwrite: true` redoes them). `fisbe/himanshu_r044` itself was built on 2026-11-17 by the
+(`convert.overwrite: true` redoes them). `datasets/flylight/himanshu_r044` itself was built on 2026-11-17 by the
 old `resample_himanshu_zarr.py` (same method, run on the native 63x zarrs).
 
 ---
@@ -108,7 +108,7 @@ Checklist for a new dataset name `<name>`:
 | Overlay TOML | Copy [`datasets_test_himanshu_20x.toml`](../../PatchPerPix-novabro/experiments/flylight/setups/setup01/configs/data/datasets_test_himanshu_20x.toml): set `test_datasets = ["<name>"]`, optional `max_test_samples` |
 | `--datasets` + `--config` | Must match. `--datasets` sizes / indexes the SLURM array; the TOML drives `run_ppp` |
 | `KNOWN_DATASETS` | Add `"<name>"` to the frozenset in [`run_ppp.py`](../../PatchPerPix-novabro/experiments/run_ppp.py) |
-| Web (optional) | Nothing to register: the viewer lists any `fisbe/<dataset>/{train,val,test}/*.zarr` after a sidebar **Refresh**. PPP outputs nest under `<dataset>/`; cleanup allowlists still need the name. |
+| Web (optional) | Nothing to register: the viewer lists any `datasets/<category>/<dataset>/{train,val,test}/*.zarr` after a sidebar **Refresh**. PPP outputs nest under `<dataset>/`; cleanup allowlists still need the name. |
 
 Himanshu overlay (reference):
 
@@ -160,7 +160,7 @@ Example with a current preset:
 
 | Flag | Why |
 |------|-----|
-| `--datasets himanshu_20x` | Array sample list under `fisbe/himanshu_20x/test/` (presets default to `completely` / etc.) |
+| `--datasets himanshu_20x` | Array sample list under `datasets/flylight/himanshu_20x/test/` (presets default to `completely` / etc.) |
 | `--config datasets_test_himanshu_20x.toml` | Sets `test_datasets` (+ optional `max_test_samples`) for `run_ppp` |
 | `--stage legacy` | One GPU job: `predict[+decode]+label`. Omit `--agg` — evaluate needs GT |
 | `--base original_default_train_code.toml` | Use this instead when the preset has `train_code=true` (legacy still inserts decode) |

@@ -42,7 +42,7 @@ def main() -> None:
         "--gt-zarr",
         type=Path,
         default=REPO
-        / "fisbe/completely/val/R22C03-20180918_66_J2.zarr",
+        / "datasets/fisbe/completely/val/R22C03-20180918_66_J2.zarr",
     )
     ap.add_argument("--gt-key", default="volumes/gt_instances_rm_5")
     ap.add_argument("--aff-key", default="volumes/pred_affs")

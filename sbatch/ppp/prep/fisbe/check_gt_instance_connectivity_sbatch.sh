@@ -21,7 +21,7 @@ export MKL_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 
 python -u imaging_helpers_hpc/check_gt_instance_connectivity.py \
-  --fisbe-root fisbe/completely \
+  --fisbe-root datasets/fisbe/completely \
   --splits train val test \
   --workers "${SLURM_CPUS_PER_TASK}" \
   --out imaging_helpers_hpc/output/gt_instance_connectivity.csv

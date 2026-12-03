@@ -68,7 +68,7 @@ Worked example, `train_code = false` preset (no decode), from the repo root:
 
 ## 2. Data prep
 
-Datasets live under `fisbe/<name>/{train,val,test}/` (Zarr). Names used by live presets: `completely`,
+Datasets live under `datasets/<category>/<name>/{train,val,test}/` (Zarr). Names used by live presets: `completely`,
 `partly`, `synth_vh`, `1k_v1`, `1k_v1_u8`.
 
 Order when a dataset changes (details and every variable: [`ppp_prep.md`](ppp_prep.md)):
@@ -105,8 +105,8 @@ Logs: `sbatch/ppp/logs/<job_name>-<jobid>.{out,err}`. Array tasks:
 
 ### Train
 
-One GPU job. It unpacks `fisbe/<dataset>/{train,val}_ppp.tar` into `$SLURM_TMPDIR` (`STAGE_DATA=1`), or mounts
-the `fisbe/sqf/<dataset>/*.sqf` images for sqf-packed sets, and runs `-d train`. CPUs, memory, walltime and
+One GPU job. It unpacks `datasets/<category>/<dataset>/{train,val}_ppp.tar` into `$SLURM_TMPDIR` (`STAGE_DATA=1`), or mounts
+the `datasets/<category>/<dataset>/sqf/ppp/*.sqf` images for sqf-packed sets, and runs `-d train`. CPUs, memory, walltime and
 partition come from the preset unless overridden.
 
 ```bash
@@ -156,7 +156,7 @@ timing) and `--time 00:30:00`.
 Single array stages: `--stage predict`, `--stage decode` (only with `train_code`), `--stage label` (GPU graph
 then CPU label, chains evaluate), or `--stage legacy` (predict[+decode]+label on one GPU; add `--agg` to chain
 evaluate). Standalone evaluate: `./sbatch/ppp/ppp_submit_test.sh evaluate <preset> --split test --ckpt <N>`.
-`--pct` is array concurrency (default 2). `--datasets completely` limits the array to `fisbe/completely/test`
+`--pct` is array concurrency (default 2). `--datasets completely` limits the array to `datasets/fisbe/completely/test`
 when the preset also lists a synth test set.
 
 Wait for a training job with `--dependency <train_job_id>`.

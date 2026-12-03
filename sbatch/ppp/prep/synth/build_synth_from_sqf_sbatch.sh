@@ -1,11 +1,11 @@
 #!/bin/bash
-# Build fisbe/<name>/{train,val,test} from a synth_MCFO SquashFS image (CPU).
+# Build datasets/synthetic/<name>/{train,val,test} from a synth_MCFO SquashFS image (CPU).
 # volumes/raw and volumes/gt_instances are symlinks into the image mount
 # (/synth_MCFO/<name>). They resolve only in a job that mounts the same .sqf.
 # From repo root:
 #   SQF=/scratch/vh2308/data/synth_MCFO/1k_v1_u8.sqf \
 #     sbatch sbatch/ppp/prep/synth/build_synth_from_sqf_sbatch.sh
-#   SQF=... OUT=fisbe/custom RATIOS="0.8 0.1 0.1" SEED=0 \
+#   SQF=... OUT=datasets/synthetic/custom RATIOS="0.8 0.1 0.1" SEED=0 \
 #     sbatch sbatch/ppp/prep/synth/build_synth_from_sqf_sbatch.sh
 #SBATCH --job-name=ppp_build_synth_sqf
 #SBATCH --account=torch_pr_61_general
@@ -47,7 +47,7 @@ if ! [[ "${name}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
   exit 1
 fi
 
-OUT="${OUT:-fisbe/${name}}"
+OUT="${OUT:-datasets/synthetic/${name}}"
 if ! [[ "${OUT}" =~ ^[A-Za-z0-9_./-]+$ ]]; then
   echo "OUT has unsupported characters: ${OUT}" >&2
   exit 1

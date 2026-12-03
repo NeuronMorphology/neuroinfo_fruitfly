@@ -1,5 +1,5 @@
 #!/bin/bash
-# Replace fisbe/synth_vh_u8 raw/gt_instances symlinks (into vh2308's loose v1_u8/) with real copies
+# Replace datasets/synthetic/synth_vh_u8 raw/gt_instances symlinks (into vh2308's loose v1_u8/) with real copies
 # read from the v1_u8.sqf SquashFS overlay (mounted at /synth_MCFO/v1_u8). CPU only.
 # From repo root:
 #   sbatch sbatch/ppp/prep/synth/materialize_synth_vh_u8_from_sqf_sbatch.sh
@@ -21,7 +21,7 @@ cd /scratch/wmz2007/neuroinfo_fruitfly
 mkdir -p sbatch/ppp/logs
 
 SQF="${SQF:-/scratch/vh2308/data/synth_MCFO/v1_u8.sqf}"
-DATASET_ROOT="${DATASET_ROOT:-fisbe/synth_vh_u8}"
+DATASET_ROOT="${DATASET_ROOT:-datasets/synthetic/synth_vh_u8}"
 SPLITS="${SPLITS:-val,test}"
 DRY_FLAG=""
 [[ "${DRY_RUN:-0}" == "1" ]] && DRY_FLAG="--dry-run"

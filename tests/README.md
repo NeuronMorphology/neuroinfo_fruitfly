@@ -15,7 +15,7 @@ another env, a GPU or the real `datasets/` tree skip themselves when that is mis
 | `nnunet/` | `nnunet_work_folder/` (`fisbe_to_nnunet` region labels and case conversion, `decode_instances`) | host `basic` env, `evaluate`, `nnunet` |
 | `biapy/` | `biapy_work_folder/biapy_prep_utils.py` | host `basic` env, `BiaPy_env` |
 | `nnssl/` | `nnssl_work_folder/` converters (import smoke) | `nnssl` only (skipped elsewhere) |
-| `ppp/` | `sbatch/ppp/` helpers (`ppp_config_path`, `ppp_datasets`); PPP itself is on hold | host `basic` env, `ppp` |
+| `ppp/` | `sbatch/ppp/` helpers (`ppp_config_path`, `ppp_datasets`), the dataset resolver `flylight/dataset_paths.py`; `test_run_ppp_datasets.py` (run_ppp list mode on `datasets/`) needs `ppp` | host `basic` env, `ppp` |
 | `test_gpu_smoke.py` | CUDA visible inside the container (`@gpu`) | any GPU env (e.g. `ppp`) on a GPU node |
 | `fixtures/` | small static input files (e.g. a legacy `sample_list_per_split.txt`) | n/a |
 

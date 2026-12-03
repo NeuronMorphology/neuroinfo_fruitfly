@@ -32,6 +32,7 @@ sys.path.insert(0, os.getcwd())
 from flylight.setups.setup01.train import get_sources  # noqa: E402
 from flylight.setups.setup01.random_hue import RandomHue  # noqa: E402
 from flylight.setups.setup01.threaded_prefetch import ThreadedPrefetch  # noqa: E402
+from flylight.dataset_paths import datasets_root, dataset_split_dir  # noqa: E402
 
 logger = logging.getLogger("bench")
 
@@ -45,23 +46,23 @@ def merge_dicts(sink, source):
     return sink
 
 
-def load_config(paths, fisbe_root, list_datasets=None):
+def load_config(paths, root=None, list_datasets=None):
     cfg = {}
     for p in paths:
         merge_dicts(cfg, toml.load(p))
     data = cfg["data"]
-    if fisbe_root:
-        data["fisbe_root"] = fisbe_root
+    root = root or datasets_root(data)
+    data["datasets_root"] = root
     names = data.get("train_datasets") or []
     if names:
         files = []
         # list_datasets: dirs actually present (ppp_job.sh stages only $DATASETS;
         # run_ppp warns and skips missing dirs but keeps add_partly on)
         for n in (list_datasets or names):
-            files += glob(os.path.join(data["fisbe_root"], n, "train", "*.zarr"))
+            files += glob(os.path.join(dataset_split_dir(root, n, "train"), "*.zarr"))
         if any("partly" in n for n in names):
             data["add_partly"] = True
-        data["train_data"] = os.path.join(data["fisbe_root"], names[0], "train")
+        data["train_data"] = dataset_split_dir(root, names[0], "train")
     else:
         files = glob(os.path.join(data["train_data"], "*.zarr"))
     files = sorted(files)
@@ -237,7 +238,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", action="append", required=True)
-    ap.add_argument("--fisbe-root", default=None)
+    ap.add_argument("--datasets-root", default=None,
+                    help="dir holding {fisbe,synthetic,flylight}/<dataset>/ (default: data/datasets_root)")
     ap.add_argument("--list-datasets", nargs="+", default=None,
                     help="dataset dirs to list files from (default: train_datasets)")
     ap.add_argument("--input-shape", type=int, nargs=3, default=[140, 140, 140])
@@ -258,7 +260,7 @@ def main():
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.WARNING)
-    config = load_config(args.config, args.fisbe_root, args.list_datasets)
+    config = load_config(args.config, args.datasets_root, args.list_datasets)
     bs = args.batch_size or config["batch_size"]
     workers = args.num_workers or config["num_workers"]
     print(f"configs={args.config}\nfiles={len(config['data_files'])} "
