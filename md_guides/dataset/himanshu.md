@@ -1,6 +1,6 @@
 # Himanshu dataset (split-line MCFO, no GT)
 
-Last updated 2026-12-01.
+Last updated 2026-12-04.
 
 A test-only set for PatchPerPix inference: MCFO images of 20 Janelia split-GAL4 lines,
 taken from each line's **own** MCFO samples on the public FlyLight S3 bucket
@@ -16,13 +16,32 @@ config per set in `data_download_methods/configs/`, receipts in `data_download_m
 
 ## 1. Datasets on disk
 
-| Name | Path | Source images | Voxel size (x × y × z µm) | Lines | Used by |
-|---|---|---|---|---|---|
-| **`himanshu_20x_2k`** | `datasets/flylight/himanshu_20x_2k/test` (2000 zarrs, 688 GB, 90k files) | 20x unaligned h5j, native grid; `raw` uint8 (`>>4`), chunks (1, ≤128, 512, 512) | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
-| `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `datasets/flylight/<name>/test` (1000 zarrs each; VNC 265 GB / 165k files, brain 352 GB / 150k files) | as `himanshu_20x_2k`, chunks (1,128,256,256) | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
-| **`himanshu_20x`** (current) | `datasets/flylight/himanshu_20x/test` (20 zarrs, 7.0 GB) | 20x unaligned h5j, native grid | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
-| `himanshu` | `datasets/flylight/himanshu/test` (46 GB) | 63x unaligned h5j, native grid | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
-| `himanshu_r044` | `datasets/flylight/himanshu_r044/test` (7.2 GB) | `himanshu` resampled (old `resample_himanshu_zarr.py`; now `convert.voxel_size_um: 0.44`) | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
+| Name | Path | Samples (volumes) | Source images | Bit depth (`volumes/raw`) | Voxel size (x × y × z µm) | Lines | Used by |
+|---|---|---|---|---|---|---|---|
+| **`himanshu_20x_2k`** | `datasets/flylight/himanshu_20x_2k/test` (688 GB, 90k files) | **2000**: 1268 brain / 732 VNC (f brain 1140, m brain 128, f VNC 221, m VNC 511) | 20x unaligned h5j, native grid; chunks (1, ≤128, 512, 512) | **8 bit**: uint8 `min(raw >> 4, 255)` | 0.52 × 0.52 × 1.0 (71 at 0.59, 1 at 1.04) | first 2000 eLife Adult lines with a 3-colour 20x image (§7) | not run yet |
+| `mcfo20x_vnc_1k`, `mcfo20x_brain_1k` | `datasets/flylight/<name>/test` (VNC 265 GB / 165k files, brain 352 GB / 150k files) | **1000** each: VNC 202 f / 798 m; brain 973 f / 27 m | as `himanshu_20x_2k`, chunks (1,128,256,256) | **8 bit**, as `himanshu_20x_2k` | as `himanshu_20x_2k` | SS lines outside the eLife CSV, disjoint VNC / brain (§8) | not run yet |
+| **`himanshu_20x`** (current) | `datasets/flylight/himanshu_20x/test` (7.0 GB) | **20**: 5 per sex × area cell (§3) | 20x unaligned h5j, native grid | **12 bit**: uint16 0–4095, lossless | 0.52 × 0.52 × 1.0 (SS47398: 0.59 × 0.59 × 1.0) | current list (§3) | inference not run yet |
+| `himanshu` | `datasets/flylight/himanshu/test` (46 GB) | **20**: 5 per sex × area cell | 63x unaligned h5j, native grid | **12 bit**: uint16 0–4095, lossless | 0.19 × 0.19 × 0.38 | **old** list: f_brain = SS00043 SS00078 SS00090 SS00098 SS00191 | source of `himanshu_r044` |
+| `himanshu_r044` | `datasets/flylight/himanshu_r044/test` (7.2 GB) | **20**: the `himanshu` volumes | `himanshu` resampled (old `resample_himanshu_zarr.py`; now `convert.voxel_size_um: 0.44`) | **12 bit**: uint16 0–4095, linear-interpolated and rounded to integers | 0.44 isotropic (FISBe) | old list | `metrics/ppp/himanshu-e1.3-rm1500` (EXP 1.3 @ 23000, rm1500-filtered) |
+| *`completely`* (FISBe v1.0, **reference only**, has GT) | `datasets/fisbe/completely/{train,val,test}` (7.0 GB) | **30**: 18 train / 5 val / 7 test | FISBe Zenodo zarrs (fully labelled; `gt_instances` + PPP's `gt_*_rm_5`, `gt_numinst`); 3 × 345–431 × 680–1058 × 680–911, chunks mostly (3, 64, 64, 64) | **12 bit**: uint16 0–4095; no `raw_normalized` at present (deleted 2026-11-20, PPP prep rebuilds it) | 0.44 isotropic (FISBe paper §2.1; the zarrs carry no spacing attr) | 20 lines: 13 VT, 6 R, 1 split (`JRC_SS04989`); 1–4 flies per line | training / val / test of every model here (PPP, nnU-Net Dataset501–503); train + val also in the nnssl MAE sets (Dataset601–604) |
+
+**Samples.** One sample is one zarr: one fly's 3-channel MCFO stack. In the Himanshu / FlyLight sets there is one
+image per line, and every set has only a `test/` split and no GT. The FISBe `completely` row is there for
+comparison: it is the labelled set the models are trained and scored on, and its catalog entry is `datasets/README.md`. The counts above are the zarrs on disk on 2026-12-04, with no `.zarr.partial` left over.
+Each `manifest.csv` has the same number of rows. The sex and area of the 20x sets come from the volume names.
+The 63x sets are counted by the §3 cell of each line, because their names give the 63x tile
+(`central`, `ventral`, `vnc`, …) rather than the area.
+
+**Bit depth.** The FlyLight h5j stacks hold the microscope's 12-bit values (0–4095). The 12-bit sets store
+them unchanged in uint16. The three 8-bit sets keep only the top 8 bits to save disk: steps of 16 counts, and
+raw < 16 becomes 0. Their 12-bit sources are still in `downloads/` as h5j; nnssl Dataset603 re-decodes the
+`himanshu_20x_2k` picks from them. In every set, `volumes/raw_normalized` (float16, `clip(raw, 0, 1500) / 1500`,
+the array PPP reads) is computed from the 12-bit data, so it has all 1501 levels in the 8-bit sets too.
+These sets were built before `flylight-mcfo`, so they have no `bits` attr. The 8-bit sets instead carry
+`raw_u8_shift = 4`. New builds set the depth with `convert.bits` (8 / 12 / 16, §4).
+FISBe `completely` has the same 12-bit range in uint16, so it matches the 12-bit Himanshu sets.
+Checked 2026-12-04 on 2–3 volumes per set: uint16 maxima ≤ 4095, uint8 maxima 255, and up to 1501 distinct
+`raw_normalized` values. FISBe was checked on all 30 full volumes: maxima 4040–4095, with no voxel above 4095.
 
 Each zarr has a sidecar `manifest.csv` in its `test/` dir. The download manifests of the builds before
 2026-12-01 are in `downloads/`: `mcfo_manifest_20x.tsv` (current) and `mcfo_manifest.tsv` (the 63x set, old list).

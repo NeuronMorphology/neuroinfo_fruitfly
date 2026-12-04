@@ -1,5 +1,10 @@
 """biapy_work_folder/biapy_prep_utils.py: merging per-instance masks into one label volume."""
+import sys
+
 import pytest
+
+if sys.version_info < (3, 10):  # the module uses `match` (BiaPy itself needs >= 3.11); e.g. the py3.9 ppp env
+    pytest.skip("biapy_work_folder needs Python >= 3.10", allow_module_level=True)
 
 np = pytest.importorskip("numpy")
 pytest.importorskip("tifffile")

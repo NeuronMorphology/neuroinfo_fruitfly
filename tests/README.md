@@ -11,10 +11,10 @@ another env, a GPU or the real `datasets/` tree skip themselves when that is mis
 |---|---|---|
 | `synthetic/` | `synthetic/simple_tubes/` (names, splits, symlink skeleton) | host `basic` env |
 | `datasets/` | `sbatch/datasets.sh` (`dataset_dir`); `test_real_catalog.py` (`@data`) checks the real `datasets/` names | host `basic` env |
-| `web_server/` | `web/server/services/` (`sample_list` discovery, `ttl_cache`). These modules need no fastapi | host `basic` env, `webdev` |
-| `nnunet/` | `nnunet_work_folder/` (`fisbe_to_nnunet` region labels and case conversion, `decode_instances`) | host `basic` env, `evaluate`, `nnunet` |
+| `web_server/` | `web/server/services/` (`sample_list` discovery, `ttl_cache`; prediction-set picker discovery in `test_prediction_sets.py`, which needs zarr 3 and skips in `basic`). These modules need no fastapi | host `basic` env, `webdev` (all) |
+| `nnunet/` | `nnunet_work_folder/` (`fisbe_to_nnunet` region labels and case conversion, `decode_instances`) | host `basic` env, `evaluate`, `nnssl` |
 | `biapy/` | `biapy_work_folder/biapy_prep_utils.py` | host `basic` env, `BiaPy_env` |
-| `nnssl/` | `nnssl_work_folder/` converters (import smoke) | `nnssl` only (skipped elsewhere) |
+| `nnssl/` | `nnssl_work_folder/` converters (import smoke) and helpers (`b2nd_to_float16`, `mae_recon_check`); the nnssl fork patches (3-channel reading, float16 storage, float32 loader batches) | `nnssl` only (skipped elsewhere) |
 | `ppp/` | `sbatch/ppp/` helpers (`ppp_config_path`, `ppp_datasets`), the dataset resolver `flylight/dataset_paths.py`; `test_run_ppp_datasets.py` (run_ppp list mode on `datasets/`) needs `ppp` | host `basic` env, `ppp` |
 | `test_gpu_smoke.py` | CUDA visible inside the container (`@gpu`) | any GPU env (e.g. `ppp`) on a GPU node |
 | `fixtures/` | small static input files (e.g. a legacy `sample_list_per_split.txt`) | n/a |
@@ -54,9 +54,14 @@ ENV=nnssl  TESTS=tests/nnssl      sbatch sbatch/tests/pytest_sbatch.sh
 ENV=ppp PYTEST_ARGS="-m gpu" sbatch --partition=l40s_public --gres=gpu:1 sbatch/tests/pytest_sbatch.sh
 ```
 
-`ENV` is an overlay name in `env/` (`ppp`, `BiaPy_env`, `evaluate`, `nnunet`, `nnssl`, `mcfo`,
+`ENV` is an overlay name in `env/` (`ppp`, `BiaPy_env`, `evaluate`, `nnssl`, `mcfo`,
 `webdev`) or `basic`. The overlay is mounted `:ro`. If the env has no pytest, the job exits with
 code 2 and a hint. It never installs anything itself.
+
+pytest is installed in the host `basic` env, `nnssl`, `ppp` (8.4, Python 3.9) and `webdev` (all
+checked 2026-12-01). The other overlays were not checked. pytest exit code 5 means no tests were
+collected, for example `ENV=ppp TESTS=tests/biapy`: the biapy tests need Python 3.10 or later, so
+they skip themselves in that env.
 
 ## Markers
 
