@@ -208,7 +208,7 @@ autocast. Details: [`nnssl_work_folder.md`](nnssl_work_folder.md), `b2nd_to_floa
 
 | Item | Job / status |
 |---|---|
-| Fork patches (nnssl-novabro, uncommitted, same working tree as the 3-channel hunks): `ConfigurationPlan.storage_dtype` (default `"float32"`, old plans/checkpoints load unchanged), `cast_for_storage` in `preprocess_and_save`, float32 batches from every loader. Tests `tests/nnssl/test_float16_storage.py` (tests/nnssl: 14 passed) | DONE |
+| Fork patches (nnssl-novabro `1e689d91` on `fisbe-mae`, together with the 3-channel patches): `ConfigurationPlan.storage_dtype` (default `"float32"`, old plans/checkpoints load unchanged), `cast_for_storage` in `preprocess_and_save`, float32 batches from every loader. Tests `tests/nnssl/test_float16_storage.py` (tests/nnssl: 14 passed) | DONE |
 | Convert `median` → `median_f16` (`b2nd_to_float16.py` via `nnssl_f16_convert_sbatch.sh`, cs, 32 CPUs) | 25553503 DONE (90 min): 1569/1569 files, each read back bit-exact; 1299 GB → 570 GB (**0.439×**), max \|z\| 1097 (float16 max 65504) |
 | CPU check (`nnssl_f16_check_sbatch.sh`) | 25553778 + 25561556 DONE: Option 1 MAE recon check on the same 12 val crops, mse_fg/zero_fg **0.8025 on both** (max per-crop mse_fg diff 0.019); seeded loader batches identical crops, float16 = rounded float32 (max err 0.062 z); `FISBeMAETrainer` on `median_f16` trains/validates on float32 batches, checkpoint's adaptation plan reloads |
 | float32 folder `nnsslPlans_median` (1.2 TiB) | kept until the user approves deleting it. After deletion, 603 runs must use `SSL_CONFIG=median_f16` (results folder `<trainer>__nnsslPlans__median_f16`); Option 1 results under `__median` stay valid (fine-tuning reads the checkpoint, not the preprocessed data) |
