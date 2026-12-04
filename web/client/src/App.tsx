@@ -12,6 +12,7 @@ import { AggregateHeatmap } from "./components/AggregateHeatmap";
 import { Layout } from "./components/Layout";
 import { MetricsPanel } from "./components/MetricsPanel";
 import { OrthoSliceViewer } from "./components/OrthoSliceViewer";
+import { PredictionSetPicker } from "./components/PredictionSetPicker";
 import { SampleBrowser } from "./components/SampleBrowser";
 import { SizeHistograms } from "./components/SizeHistograms";
 import { SyntheticGenerator } from "./components/SyntheticGenerator";
@@ -231,42 +232,11 @@ function App() {
         </div>
 
         {predictionSets.length > 0 && activeTab !== "synthetic" && (
-          <label className="app-main__pred-set">
-            <span className="app-main__pred-set-label">Predictions</span>
-            <select
-              value={predictionSet ?? ""}
-              onChange={(e) => setPredictionSet(e.target.value)}
-              title={
-                predictionSets.find((s) => s.id === predictionSet)?.path ?? ""
-              }
-            >
-              {(() => {
-                const groups: { label: string; source: string }[] = [
-                  { label: "BiaPy", source: "biapy" },
-                  { label: "PatchPerPix", source: "ppp" },
-                  { label: "nnU-Net", source: "nnunet" },
-                ];
-                return groups
-                  .map(({ label, source }) => {
-                    const sets = predictionSets.filter(
-                      (s) => (s.source ?? "biapy") === source
-                    );
-                    if (sets.length === 0) return null;
-                    return (
-                      <optgroup key={source} label={label}>
-                        {sets.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                            {s.default ? " (default)" : ""}
-                          </option>
-                        ))}
-                      </optgroup>
-                    );
-                  })
-                  .filter(Boolean);
-              })()}
-            </select>
-          </label>
+          <PredictionSetPicker
+            sets={predictionSets}
+            value={predictionSet}
+            onChange={setPredictionSet}
+          />
         )}
       </div>
 
@@ -329,6 +299,7 @@ function App() {
                   if (set.kind === "numinst") return "Predicted numinst";
                   if (set.source === "ppp") return "Predicted instances (PatchPerPix)";
                   if (set.source === "nnunet") return "Predicted instances (nnU-Net)";
+                  if (set.source === "oracle") return "Oracle instances (from GT)";
                   return "Predicted instances";
                 })()
               }

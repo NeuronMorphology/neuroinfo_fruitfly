@@ -6,6 +6,9 @@ const SPLITS: Split[] = ["train", "val", "test"];
 /** Samples shown per sidebar page. */
 const PAGE_SIZE = 10;
 
+/** Sidebar filter on `has_predicted` (scoped to the selected prediction set). */
+type PredFilter = "all" | "with" | "without";
+
 interface SampleBrowserProps {
   samples: SampleInfo[];
   selected: SampleRef | null;
@@ -29,6 +32,7 @@ export function SampleBrowser({
   const [activeSplit, setActiveSplit] = useState<Split>("train");
   const [activeDataset, setActiveDataset] = useState<Dataset>("completely");
   const [query, setQuery] = useState("");
+  const [predFilter, setPredFilter] = useState<PredFilter>("all");
   const [page, setPage] = useState(0);
 
   // Datasets in server order (known datasets first, then new ones A–Z).
@@ -45,13 +49,29 @@ export function SampleBrowser({
     }
   }, [datasets, activeDataset]);
 
-  const filtered = useMemo(() => {
+  // Dataset + split + search, before the prediction filter (its counts label the filter options).
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
     return samples
       .filter((s) => s.dataset === activeDataset)
       .filter((s) => s.split === activeSplit)
       .filter((s) => !q || s.name.toLowerCase().includes(q));
   }, [samples, activeDataset, activeSplit, query]);
+
+  const nWithPred = useMemo(
+    () => searched.filter((s) => s.has_predicted).length,
+    [searched],
+  );
+
+  const filtered = useMemo(
+    () =>
+      predFilter === "all"
+        ? searched
+        : searched.filter(
+            (s) => Boolean(s.has_predicted) === (predFilter === "with"),
+          ),
+    [searched, predFilter],
+  );
 
   // When the list changes (dataset, split, search, reload), show the page that
   // holds the selected sample, else the first page. Prev/Next do not reset it.
@@ -124,18 +144,35 @@ export function SampleBrowser({
         ))}
       </div>
 
-      <input
-        className="sample-browser__search"
-        type="search"
-        placeholder="Search samples…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="sample-browser__filters">
+        <input
+          className="sample-browser__search"
+          type="search"
+          placeholder="Search samples…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          className="sample-browser__pred-filter"
+          value={predFilter}
+          onChange={(e) => setPredFilter(e.target.value as PredFilter)}
+          title="Filter by whether the selected prediction set has output for the sample"
+          aria-label="Prediction filter"
+        >
+          <option value="all">All ({searched.length})</option>
+          <option value="with">With prediction ({nWithPred})</option>
+          <option value="without">
+            Without prediction ({searched.length - nWithPred})
+          </option>
+        </select>
+      </div>
 
       {!loading && (
         <p className="sample-browser__count">
           {filtered.length} {activeDataset} / {activeSplit} sample
           {filtered.length === 1 ? "" : "s"}
+          {predFilter === "with" && " with a prediction"}
+          {predFilter === "without" && " without a prediction"}
         </p>
       )}
 
@@ -184,7 +221,13 @@ export function SampleBrowser({
             );
           })}
           {filtered.length === 0 && (
-            <li className="sample-browser__status">No samples in this split.</li>
+            <li className="sample-browser__status">
+              {predFilter === "all" || searched.length === 0
+                ? "No samples in this split."
+                : predFilter === "with"
+                  ? "No samples with a prediction here. Try another split, dataset or prediction set."
+                  : "Every sample here has a prediction."}
+            </li>
           )}
         </ul>
       )}

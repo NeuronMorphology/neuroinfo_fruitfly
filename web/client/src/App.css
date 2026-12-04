@@ -61,9 +61,16 @@
 .app-main__pred-set {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   font-size: 0.85rem;
   color: #c8cdd6;
+}
+
+.app-main__pred-set-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .app-main__pred-set-label {
@@ -77,6 +84,11 @@
   background: #1a1e28;
   color: #c8cdd6;
   max-width: 22rem;
+}
+
+.app-main__pred-set select:disabled {
+  opacity: 0.75;
+  cursor: default;
 }
 
 .app-main__tab {

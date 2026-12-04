@@ -67,6 +67,28 @@ NNUNET_RESULTS_BASE = Path(
 NNUNET_WEB_RM = int(os.environ.get("NNUNET_WEB_RM", "1500"))
 # 1 = list every val-grid setting; default lists test settings + the best val setting per experiment.
 NNUNET_SHOW_VAL_GRID = os.environ.get("NNUNET_SHOW_VAL_GRID", "0").strip().lower() in ("1", "true", "yes")
+# Experiment folders under NNUNET_RESULTS_BASE never listed (comma-separated). Default: the
+# 2026-11-20 val-only oracles that metrics/oracle reproduces (oracle_r3 stays: only radius-3 copy).
+NNUNET_HIDE_EXPS = frozenset(
+    s.strip()
+    for s in os.environ.get("NNUNET_HIDE_EXPS", "oracle,oracle_r2").split(",")
+    if s.strip()
+)
+
+# GT oracles from nnunet_work_folder/gt_oracle.py: ``{val,test}/<variant>/pred/<case>.zarr``
+# (same files as an nnU-Net setting, no experiment level). Set ids ``oracle:<variant>``.
+ORACLE_RESULTS_BASE = Path(
+    os.environ.get("ORACLE_RESULTS_BASE", _REPO_ROOT / "metrics" / "oracle")
+).resolve()
+
+
+def repo_rel(path: Path | str) -> str:
+    """``path`` relative to the repo root, or the absolute path when it lies outside."""
+    p = Path(path).resolve()
+    try:
+        return str(p.relative_to(_REPO_ROOT.resolve()))
+    except ValueError:
+        return str(p)
 
 # Process-wide Zarr chunk cache (zarr.experimental.CacheStore). Soft budget in
 # bytes for decompressed chunks kept in RAM so concurrent raw/gt/RGB reads

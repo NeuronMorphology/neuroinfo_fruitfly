@@ -1,7 +1,7 @@
 """Unified prediction-set dispatcher over multiple model sources.
 
 The web viewer overlays a sample's *predicted* instances from a selected
-"prediction set". Sets come from two sources:
+"prediction set". Sets come from these sources:
 
 * **BiaPy** — run dirs under ``BIAPY_RESULTS_BASES`` (``services/biapy_loader``;
   default ``biapy_work_folder/results`` + ``metrics/biapy``).
@@ -9,14 +9,17 @@ The web viewer overlays a sample's *predicted* instances from a selected
   (``services/ppp_loader``), exposing ``numinst`` and ``instances`` overlays.
 * **nnU-Net** — decoded instances under ``NNUNET_RESULTS_BASE``
   (``services/nnunet_loader``), ids prefixed ``nnunet:``.
+* **Oracle** — GT oracles under ``ORACLE_RESULTS_BASE`` (ids ``oracle:<variant>``) plus the
+  ``oracle*`` folders under ``NNUNET_RESULTS_BASE``; served by ``services/nnunet_loader``.
 
-Each set carries a ``source`` (``"biapy"`` | ``"ppp"``) and a globally-unique
-``id``. BiaPy ids are repo-relative paths (so ``biapy_work_folder/results/...`` and
-``metrics/biapy/...`` stay distinct; bare paths relative to
-``BIAPY_RESULTS_BASE`` still resolve for backward compatibility). The
-PatchPerPix loader prefixes its ids (``ppp-numinst:`` / ``ppp-inst:``). Routing
-is by that prefix — this module is the single interface ``main.py`` imports, so
-the individual endpoints stay source-agnostic.
+Each set carries a ``source`` (``"biapy"`` | ``"ppp"`` | ``"nnunet"`` | ``"oracle"``) and a
+globally-unique ``id``. For the viewer's two-level picker every set also carries ``folder``
+(repo-relative results folder), ``folder_name``, ``setting``, ``splits`` and ``best_val``.
+BiaPy ids are repo-relative paths (so ``biapy_work_folder/results/...`` and ``metrics/biapy/...``
+stay distinct; bare paths relative to ``BIAPY_RESULTS_BASE`` still resolve for backward
+compatibility). The PatchPerPix loader prefixes its ids (``ppp-numinst:`` / ``ppp-inst:``).
+Routing is by that prefix — this module is the single interface ``main.py`` imports, so the
+individual endpoints stay source-agnostic.
 """
 
 from __future__ import annotations

@@ -147,20 +147,30 @@ export interface InstanceSizeHistograms {
 }
 
 export interface PredictionSet {
-  /** Opaque selection handle (BiaPy: run dir relative to biapy_work_folder/results;
+  /** Opaque selection handle (BiaPy: repo-relative run dir;
    *  PatchPerPix: source-prefixed, e.g. "ppp-numinst:.../8000";
-   *  nnU-Net: "nnunet:<exp>/<setting>"). */
+   *  nnU-Net: "nnunet:<exp>/<setting>"; metrics/oracle: "oracle:<variant>"). */
   id: string;
-  /** Human-readable set name, e.g. "train_3d_instance_segmentation_1". */
+  /** Full human-readable label, e.g. "fisbe502_sgdds_mae · final_cc_t03 (val+test)". */
   name: string;
-  /** Absolute path on the server (for display). */
+  /** Absolute path(s) on the server (for display). */
   path: string;
   /** True for the server's default prediction set. */
   default: boolean;
-  /** Model that produced this set. */
-  source?: "biapy" | "ppp" | "nnunet";
+  /** Model that produced this set ("oracle" = built from the GT). */
+  source?: "biapy" | "ppp" | "nnunet" | "oracle";
   /** PatchPerPix overlay flavour ("numinst" | "instances"); BiaPy: "instances". */
   kind?: string;
+  /** Repo-relative results folder, e.g. "metrics/nnunet/fisbe502_sgdds_mae" (picker row). */
+  folder?: string;
+  /** Folder label in the picker, e.g. "fisbe502_sgdds_mae". */
+  folder_name?: string;
+  /** Decode setting / run inside the folder, e.g. "final_cc_t03". */
+  setting?: string;
+  /** Splits / datasets the set covers, e.g. ["val", "test", "himanshu_20x_2k"]. */
+  splits?: string[];
+  /** True for the top setting of the folder's validation ranking. */
+  best_val?: boolean;
 }
 
 export interface HealthResponse {

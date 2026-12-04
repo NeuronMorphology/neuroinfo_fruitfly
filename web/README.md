@@ -22,7 +22,9 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
   `datasets/derived/` (`nnUNet_*`, `nnssl_*`, `biapy-*`) is not scanned; folders without split zarrs (`mips`)
   and half-built `*.zarr.partial` outputs are skipped. The scan runs at server start and when you press **Refresh** at the top of the
   sidebar (`POST /api/samples/refresh`); there is no periodic rescan. The sidebar shows 10
-  samples per page with Previous / Next at the bottom. Voxel size comes from the zarr root attr
+  samples per page with Previous / Next at the bottom. Next to the search box, a filter shows **All** /
+  **With prediction** / **Without prediction** samples (with counts). It uses `has_predicted` for the
+  selected prediction set, the same flag as the green dot. Voxel size comes from the zarr root attr
   `voxel_size_um` (0.44 µm isotropic if missing). Raw-only sets such as `himanshu` have no
   `gt_instances`. `1k_v1` and `1k_v1_u8` keep
   `volumes/raw` and `volumes/gt_instances` as symlinks into SquashFS images; the
@@ -132,8 +134,10 @@ npm run dev
 | `BIAPY_RESULTS_BASES` | `biapy_work_folder/results:metrics/biapy` | Colon-separated list of bases scanned for BiaPy prediction sets (any run dir containing a `per_image_instances` folder). Default includes train-eval runs under `metrics/biapy` alongside `biapy_work_folder/results`. |
 | `BIAPY_RESULT_ROOT` | `../../biapy_work_folder/results/train_3d_instance_segmentation/results/train_3d_instance_segmentation_1` | Default prediction set (used when the client doesn't pick one) |
 | `PPP_EXPERIMENTS_BASE` | `../../metrics/ppp` | Base dir scanned for PatchPerPix prediction sets. Matching `{val,test}/processed/` (numinst) and `{val,test}/instanced/` (instances) leaves are merged into one logical set per ckpt/params. Matches PPP SLURM `--root ../../metrics/ppp`. |
-| `NNUNET_RESULTS_BASE` | `../../metrics/nnunet` | Base dir scanned for nnU-Net / nnssl-MAE instance sets (`services/nnunet_loader.py`): `<exp>/{val_tune,test}/<setting>/pred/<case>.zarr` (`volumes/pred_instance`) from `nnunet_work_folder/decode_instances.py`, scores from `eval_rm<rm>/*.toml`. `val_tune` + `test` of one setting merge into one set `nnunet:<exp>/<setting>`. Lists test settings plus the best val setting (top of `val_tune/ranking_rm<rm>.csv`) per experiment. |
-| `NNUNET_WEB_RM` | `1500` | Which `eval_rm<rm>` score TOMLs the metrics panel / heatmap read for nnU-Net sets. |
+| `NNUNET_RESULTS_BASE` | `../../metrics/nnunet` | Base dir scanned for nnU-Net / nnssl-MAE instance sets (`services/nnunet_loader.py`): `<exp>/{val_tune,test}/<setting>/pred/<case>.zarr` (`volumes/pred_instance`) from `nnunet_work_folder/decode_instances.py`, scores from `eval_rm<rm>/*.toml`. `val_tune` + `test` (+ `<dataset>`) of one setting merge into one set `nnunet:<exp>/<setting>`. Lists test settings plus the best val setting (top of `val_tune/ranking_rm<rm>.csv`) per experiment. Folders named `oracle*` are listed under **Oracle**. |
+| `NNUNET_HIDE_EXPS` | `oracle,oracle_r2` | Comma-separated experiment folders under `NNUNET_RESULTS_BASE` that are not listed (ids still resolve). Default hides the 2026-11-20 val-only oracles that `metrics/oracle` reproduces; `oracle_r3` (radius 3, only copy) stays. |
+| `ORACLE_RESULTS_BASE` | `../../metrics/oracle` | GT oracles from `nnunet_work_folder/gt_oracle.py`: `{val,test}/<variant>/pred/<case>.zarr`, same files as an nnU-Net setting without the experiment level. One set per variant, id `oracle:<variant>`; `gt` (scored straight from the GT, no `pred/`) is not listed. |
+| `NNUNET_WEB_RM` | `1500` | Which `eval_rm<rm>` score TOMLs the metrics panel / heatmap read for nnU-Net and oracle sets. |
 | `NNUNET_SHOW_VAL_GRID` | `0` | `1` lists every validation-grid setting of every nnU-Net experiment (default: frozen/best only). |
 | `WEB_STAGE_DIR` | `$SLURM_TMPDIR/fisbe_web_stage` when under SLURM; else unset | Lazy copy-on-first-open for FISBe zarrs and prediction TIFF/HDF onto node-local SSD. Set to empty to disable. `sbatch/web/web.sh` exports this explicitly. |
 | `WEB_ZARR_CACHE_BYTES` | `2000000000` (~2 GiB) | Process-wide Zarr chunk cache (`CacheStore`) so concurrent raw/RGB/GT reads reuse decompressed Blosc chunks. |
@@ -147,7 +151,7 @@ npm run dev
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/health` | Liveness check |
-| `GET` | `/api/prediction-sets` | List available prediction sets across models. Each carries a `source` (`biapy` \| `ppp` \| `nnunet`) and `kind`; BiaPy run dirs, PatchPerPix `numinst`/`instances` overlays, and nnU-Net decoded instances. |
+| `GET` | `/api/prediction-sets` | List available prediction sets across models. Each carries a `source` (`biapy` \| `ppp` \| `nnunet` \| `oracle`), `kind`, and the picker fields `folder` (repo-relative results folder), `folder_name`, `setting`, `splits` (e.g. `["val","test","himanshu_20x_2k"]`) and `best_val`; BiaPy run dirs, PatchPerPix `numinst`/`instances` overlays, nnU-Net decoded instances and GT oracles. |
 | `GET` | `/api/samples` | List samples with `split`, `dataset`, path status; `has_predicted` is scoped to `prediction_set` when set (dataset-aware for colliding stems) |
 | `GET` | `/api/samples/{name}/meta` | Volume shapes, dtypes, and `voxel_size_um` `[vx,vy,vz]` µm (X,Y,Z). **Required** `dataset` query param. Optional `prediction_set`. `gt_instances` is `null` when absent (himanshu). |
 | `GET` | `/api/samples/{name}/metrics` | Scoring metrics (`dataset` required; `prediction_set` selects the run): curated **FISBe leaderboard** (`leaderboard`: S · avF1 · C · clDiceTP · tp · FS · FM · nPred · nGT), plus raw `tests/metrics` TOML and CSV. |
@@ -257,9 +261,15 @@ Needs `scipy` in the `webdev` overlay (installed 2026-11-28).
 
 ### Selecting a prediction set
 
-`/api/prediction-sets` merges sets from every model source, so you can compare predictions across setups. The **Predictions** dropdown above the viewer tabs (grouped by **BiaPy** / **PatchPerPix**) switches which set is overlaid; the predicted overlay and reported shapes update accordingly. The set marked `default` (a BiaPy set matching `BIAPY_RESULT_ROOT`) is selected on load.
+`/api/prediction-sets` merges sets from every model source, so you can compare predictions across setups. The picker above the viewer tabs (`components/PredictionSetPicker.tsx`) has two dropdowns:
 
-- **BiaPy** — every run directory under each path in `BIAPY_RESULTS_BASES` (default: `biapy_work_folder/results` and `metrics/biapy`) with a `per_image_instances` folder. Set ids are repo-relative so the two trees do not collide. Rendered as per-neuron coloured instance labels.
+- **Predictions** — one row per results folder, named as on disk (`metrics/nnunet/<exp>` → `<exp>`, `metrics/biapy/<run>` → `<run>`, `metrics/oracle` → `oracle`), grouped **BiaPy** / **PatchPerPix** / **nnU-Net** / **Oracle (from GT)**. Hover for the full path.
+- **Decode** — the sets inside that folder: `<setting> (<splits>)`, plus `· best val` for the top of the folder's validation ranking. nnU-Net lists settings decoded on test first, then dataset-only, then the val-only best. Disabled when the folder has one set.
+
+Switching folders keeps the same decode setting when the new folder has it (e.g. flip `fisbe502_sgdds_scratch` / `_rep2` / `_rep3` at `final_ct_f04_c05_m100`). The overlay, metrics, Aggregate and Instance sizes tabs follow the selected set. The set marked `default` (a BiaPy set matching `BIAPY_RESULT_ROOT`, else the first BiaPy set) is selected on load.
+
+- **BiaPy** — every run directory under each path in `BIAPY_RESULTS_BASES` (default: `biapy_work_folder/results` and `metrics/biapy`) with a `per_image_instances` folder. Set ids are repo-relative so the two trees do not collide. The picker folder is the top-level run folder (`metrics/biapy/<run>`), the decode entry BiaPy's run dir inside it (`<run>/results/<run>_0`). Runs without `per_image_instances` (training-only, cancelled) are not listed. Rendered as per-neuron coloured instance labels.
+- **nnU-Net / Oracle** — see `NNUNET_RESULTS_BASE` and `ORACLE_RESULTS_BASE` above (`services/nnunet_loader.py`).
 - **PatchPerPix** — every experiment under `PPP_EXPERIMENTS_BASE` (default `metrics/ppp`). Matching leaves under `val/` and `test/` (same ckpt / VI params) are **merged into one logical prediction set**, so both FISBe splits appear on one page:
   - **numinst** — the per-voxel overlap-count map (`{test,val}/processed/<ckpt>/<stem>.zarr` → `volumes/pred_numinst`, `(3, Z, Y, X)` = P(0/1/2+ instances)). This is a foreground/count probability map, **not** per-neuron labels, so it renders as a two-colour foreground (argmax of the count channels: **single = cyan**, **overlap = magenta**). Streamed in Z-blocks so the ~0.5 GB float16 volume is never fully loaded. Voxel metrics come from `<stem>_pred_metrics.csv` beside the zarr. Dropdown label: `{exp} · ckpt {N} · numinst`. Set id: `ppp-numinst:{exp}/processed/{ckpt}` (no split segment).
   - **instances** — the final vote-instances labels (`{test,val}/instanced/.../<stem>.hdf` → dataset `vote_instances`), coloured per neuron like the BiaPy/GT overlays. **Requires `h5py`** in the `webdev` overlay. List-mode runs may nest HDFs under `{dataset}/` (e.g. `completely/`); set ids and the matching `evaluated/...` leaf omit that segment. Instance scores come from the matching `evaluated/...` TOML/`summary.csv` when present. Dropdown label encodes ckpt + VI params, e.g. `{exp} · ckpt 70000 · instances · th0.3 · mws=T · skel=T` (Layer B adds `CCS=T/F`). Set id: `ppp-inst:{exp}/instanced/{ckpt}/{params…}` (no split). Legacy ids that still embed `val/` or `test/` resolve to the same merged set.

@@ -1,4 +1,4 @@
-"""Load nnU-Net / nnssl-MAE instance predictions for the web viewer.
+"""Load nnU-Net / nnssl-MAE instance predictions (and GT oracles) for the web viewer.
 
 Instances come from ``nnunet_work_folder/decode_instances.py`` (region probabilities → instance labels) and
 scores from ``score_fisbe.py`` (evalinstseg, same TOML shape as PatchPerPix / BiaPy). On-disk layout under
@@ -16,9 +16,19 @@ Set ids are ``nnunet:<exp>/<setting>``. A ``<dataset>`` leaf is a folder named l
 that dataset's samples (``himanshu`` and ``himanshu_r044`` share every case name); the FISBe leaves keep
 bare stems.
 
-To keep the dropdown short, each experiment lists only the settings that have a ``test`` or ``<dataset>``
-leaf plus the best validation setting (top row of ``val_tune/ranking_rm<rm>.csv``); experiments without a
-ranking file list every ``val_tune`` setting. ``NNUNET_SHOW_VAL_GRID=1`` lists every validation-grid setting.
+GT oracles from ``nnunet_work_folder/gt_oracle.py`` live under ``ORACLE_RESULTS_BASE`` (default
+``metrics/oracle``) with the same files but no experiment level and plain ``val`` / ``test`` leaves
+(``{val,test}/<variant>/pred/<case>.zarr``). Their set ids are ``oracle:<variant>``; ``is_nnunet_set`` accepts
+both prefixes, so every caller routes them here. Experiment folders named ``oracle*`` under
+``NNUNET_RESULTS_BASE`` (the older val-only oracles) are tagged ``source: "oracle"`` too, and folders in
+``NNUNET_HIDE_EXPS`` are not listed (their ids still resolve).
+
+The viewer shows one row per results folder and a second list of that folder's settings, so each set carries
+``folder`` (repo-relative), ``folder_name``, ``setting``, ``splits`` and ``best_val``. Each experiment lists
+the settings that have a ``test`` or ``<dataset>`` leaf plus the best validation setting (top row of
+``val_tune/ranking_rm<rm>.csv``); experiments without a ranking file list every ``val_tune`` setting.
+``NNUNET_SHOW_VAL_GRID=1`` lists every validation-grid setting. Order: test-decoded settings, then
+dataset-only ones, then validation-only ones, each alphabetical.
 """
 
 from __future__ import annotations
@@ -29,7 +39,14 @@ from pathlib import Path
 
 import numpy as np
 
-from config import NNUNET_RESULTS_BASE, NNUNET_SHOW_VAL_GRID, NNUNET_WEB_RM
+from config import (
+    NNUNET_HIDE_EXPS,
+    NNUNET_RESULTS_BASE,
+    NNUNET_SHOW_VAL_GRID,
+    NNUNET_WEB_RM,
+    ORACLE_RESULTS_BASE,
+    repo_rel,
+)
 from services.local_stage import ensure_local
 from services.sample_list import dataset_dir_names
 from services.ttl_cache import ttl_cache
@@ -41,8 +58,12 @@ from services.volume_pipeline import (
 from services.zarr_store import open_array as open_cached_array
 
 PREFIX = "nnunet:"
+ORACLE_PREFIX = "oracle:"
 _PRED_KEY = "volumes/pred_instance"
-_FISBE_LEAVES = ("val_tune", "test")  # FISBe completely split folders (bare stems)
+# FISBe completely split folders (bare stems), (val, test): nnU-Net experiments vs metrics/oracle.
+_NNUNET_LEAVES = ("val_tune", "test")
+_ORACLE_LEAVES = ("val", "test")
+_FISBE_LEAF_NAMES = frozenset(_NNUNET_LEAVES + _ORACLE_LEAVES)
 _TOML_MARK = "_volumes_pred_instance"
 
 
@@ -51,21 +72,26 @@ def _dataset_leaves(exp_dir: Path) -> list[str]:
     names = dataset_dir_names()
     return sorted(
         p.name for p in exp_dir.iterdir()
-        if p.is_dir() and p.name in names and p.name not in _FISBE_LEAVES
+        if p.is_dir() and p.name in names and p.name not in _FISBE_LEAF_NAMES
     )
 
 
-def _leaves(exp_dir: Path) -> list[str]:
+def _leaves(exp_dir: Path, fisbe_leaves: tuple[str, str]) -> list[str]:
     """All leaf folders merged into one logical set, FISBe splits first."""
-    return [*_FISBE_LEAVES, *_dataset_leaves(exp_dir)]
+    return [*fisbe_leaves, *_dataset_leaves(exp_dir)]
 
 
 def _base() -> Path:
     return NNUNET_RESULTS_BASE.resolve()
 
 
+def _oracle_base() -> Path:
+    return ORACLE_RESULTS_BASE.resolve()
+
+
 def is_nnunet_set(set_id: str | None) -> bool:
-    return bool(set_id) and set_id.startswith(PREFIX)
+    """True for ids this module serves: ``nnunet:<exp>/<setting>`` and ``oracle:<variant>``."""
+    return bool(set_id) and set_id.startswith((PREFIX, ORACLE_PREFIX))
 
 
 def _has_pred(pred_dir: Path) -> bool:
@@ -74,9 +100,9 @@ def _has_pred(pred_dir: Path) -> bool:
     )
 
 
-def _best_val_setting(exp_dir: Path) -> str | None:
-    """Top row (max mean S) of ``val_tune/ranking_rm<rm>.csv`` written by collect_scores.py."""
-    path = exp_dir / "val_tune" / f"ranking_rm{NNUNET_WEB_RM}.csv"
+def _best_val_setting(exp_dir: Path, val_leaf: str) -> str | None:
+    """Top row (max mean S) of ``<val_leaf>/ranking_rm<rm>.csv`` written by collect_scores.py."""
+    path = exp_dir / val_leaf / f"ranking_rm{NNUNET_WEB_RM}.csv"
     if not path.is_file():
         return None
     with path.open(newline="") as fh:
@@ -84,59 +110,112 @@ def _best_val_setting(exp_dir: Path) -> str | None:
     return rows[0]["name"] if rows else None
 
 
-def _listed_settings(exp_dir: Path) -> list[str]:
-    val = sorted(p.name for p in (exp_dir / "val_tune").glob("*") if _has_pred(p / "pred"))
-    test = sorted(p.name for p in (exp_dir / "test").glob("*") if _has_pred(p / "pred"))
+def _listed_settings(exp_dir: Path, fisbe_leaves: tuple[str, str], best: str | None) -> list[str]:
+    """Settings to list: test-decoded, then dataset-only, then validation-only (each sorted)."""
+    val_leaf, test_leaf = fisbe_leaves
+    val = {p.name for p in (exp_dir / val_leaf).glob("*") if _has_pred(p / "pred")}
+    test = {p.name for p in (exp_dir / test_leaf).glob("*") if _has_pred(p / "pred")}
     extra = {
         p.name
         for ds in _dataset_leaves(exp_dir)
         for p in (exp_dir / ds).glob("*")
         if _has_pred(p / "pred")
     }
-    if NNUNET_SHOW_VAL_GRID:
-        return sorted(set(val) | set(test) | extra)
-    best = _best_val_setting(exp_dir)
-    if best is None:
-        return sorted(set(val) | set(test) | extra)
-    return sorted(set(test) | ({best} & set(val)) | extra)
+    if NNUNET_SHOW_VAL_GRID or best is None:
+        val_listed = val
+    else:
+        val_listed = {best} & val
+    return [*sorted(test), *sorted(extra - test), *sorted(val_listed - test - extra)]
+
+
+def _folder_sets(
+    exp_dir: Path,
+    fisbe_leaves: tuple[str, str],
+    *,
+    id_prefix: str,
+    source: str,
+    folder_name: str,
+) -> list[dict]:
+    """One set per listed setting of one results folder."""
+    best = _best_val_setting(exp_dir, fisbe_leaves[0])
+    sets: list[dict] = []
+    for setting in _listed_settings(exp_dir, fisbe_leaves, best):
+        leaves = [
+            lf for lf in _leaves(exp_dir, fisbe_leaves) if _has_pred(exp_dir / lf / setting / "pred")
+        ]
+        if not leaves:
+            continue
+        splits = ["val" if lf == fisbe_leaves[0] else lf for lf in leaves]
+        sets.append({
+            "id": f"{id_prefix}{setting}",
+            "name": f"{folder_name} · {setting} ({'+'.join(splits)})",
+            "path": " | ".join(str(exp_dir / lf / setting) for lf in leaves),
+            "default": False,
+            "source": source,
+            "kind": "instances",
+            "folder": repo_rel(exp_dir),
+            "folder_name": folder_name,
+            "setting": setting,
+            "splits": splits,
+            "best_val": setting == best,
+        })
+    return sets
 
 
 @ttl_cache(60)
 def discover_prediction_sets() -> list[dict]:
-    """One set per listed ``(exp, setting)``; ``{"id","name","path","default","source","kind"}``."""
-    base = _base()
-    if not base.is_dir():
-        return []
+    """nnU-Net experiment sets, then ``metrics/oracle`` variants.
+
+    Each entry: ``{"id","name","path","default","source","kind","folder","folder_name","setting",
+    "splits","best_val"}``; ``source`` is ``"nnunet"`` or ``"oracle"``.
+    """
     sets: list[dict] = []
-    for exp_dir in sorted(p for p in base.iterdir() if p.is_dir()):
-        for setting in _listed_settings(exp_dir):
-            leaves = [lf for lf in _leaves(exp_dir) if _has_pred(exp_dir / lf / setting / "pred")]
-            if not leaves:
+    base = _base()
+    if base.is_dir():
+        for exp_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+            exp = exp_dir.name
+            if exp in NNUNET_HIDE_EXPS:
                 continue
-            splits = "+".join("val" if lf == "val_tune" else lf for lf in leaves)
-            sets.append({
-                "id": f"{PREFIX}{exp_dir.name}/{setting}",
-                "name": f"{exp_dir.name} · {setting} ({splits})",
-                "path": " | ".join(str(exp_dir / lf / setting) for lf in leaves),
-                "default": False,
-                "source": "nnunet",
-                "kind": "instances",
-            })
+            oracle = exp.startswith("oracle")
+            sets += _folder_sets(
+                exp_dir,
+                _NNUNET_LEAVES,
+                id_prefix=f"{PREFIX}{exp}/",
+                source="oracle" if oracle else "nnunet",
+                folder_name=f"nnunet/{exp}" if oracle else exp,
+            )
+    obase = _oracle_base()
+    if obase.is_dir():
+        sets += _folder_sets(
+            obase, _ORACLE_LEAVES, id_prefix=ORACLE_PREFIX, source="oracle", folder_name=obase.name
+        )
     return sets
 
 
-def _leaf_dirs(set_id: str) -> list[Path]:
-    """Setting dirs (``<exp>/<leaf>/<setting>``) that exist for a logical set id."""
+def _resolve(set_id: str) -> tuple[Path, str, tuple[str, str]]:
+    """``(folder, setting, fisbe_leaves)`` for a set id; ``ValueError`` on a malformed id."""
     if not is_nnunet_set(set_id):
         raise ValueError(f"not an nnU-Net set: {set_id!r}")
+    if set_id.startswith(ORACLE_PREFIX):
+        setting = set_id[len(ORACLE_PREFIX):]
+        if not setting or "/" in setting or ".." in setting:
+            raise ValueError(f"bad oracle set id: {set_id!r}")
+        return _oracle_base(), setting, _ORACLE_LEAVES
     logical = set_id[len(PREFIX):]
     if logical.count("/") != 1 or ".." in logical:
         raise ValueError(f"bad nnU-Net set id: {set_id!r}")
     exp, setting = logical.split("/")
-    exp_dir = _base() / exp
+    if not exp or not setting:
+        raise ValueError(f"bad nnU-Net set id: {set_id!r}")
+    return _base() / exp, setting, _NNUNET_LEAVES
+
+
+def _leaf_dirs(set_id: str) -> list[Path]:
+    """Setting dirs (``<folder>/<leaf>/<setting>``) that exist for a logical set id."""
+    exp_dir, setting, fisbe_leaves = _resolve(set_id)
     if not exp_dir.is_dir():
         raise FileNotFoundError(f"no nnU-Net outputs for {set_id!r}")
-    dirs = [exp_dir / lf / setting for lf in _leaves(exp_dir)]
+    dirs = [exp_dir / lf / setting for lf in _leaves(exp_dir, fisbe_leaves)]
     dirs = [d for d in dirs if (d / "pred").is_dir()]
     if not dirs:
         raise FileNotFoundError(f"no nnU-Net outputs for {set_id!r}")
@@ -148,8 +227,8 @@ def _bare(stem: str) -> str:
 
 
 def _is_dataset_leaf(leaf: Path) -> bool:
-    """``<exp>/<dataset>/<setting>`` (namespaced stems) vs a FISBe ``val_tune`` / ``test`` leaf."""
-    return leaf.parent.name not in _FISBE_LEAVES
+    """``<exp>/<dataset>/<setting>`` (namespaced stems) vs a FISBe ``val_tune`` / ``val`` / ``test`` leaf."""
+    return leaf.parent.name not in _FISBE_LEAF_NAMES
 
 
 def _zarr_for(leaf: Path, stem: str) -> Path:
@@ -252,10 +331,13 @@ def _parse_toml(path: Path) -> dict:
     from services.ppp_metrics import _parse_instances_toml  # same evalinstseg TOML shape
 
     out = _parse_instances_toml(path)
-    try:
-        out["source"] = str(path.relative_to(_base()))
-    except ValueError:
-        out["source"] = str(path)
+    out["source"] = str(path)
+    for root in (_base(), _oracle_base().parent):  # oracle TOMLs read as oracle/<split>/...
+        try:
+            out["source"] = str(path.resolve().relative_to(root))
+            break
+        except ValueError:
+            continue
     return out
 
 

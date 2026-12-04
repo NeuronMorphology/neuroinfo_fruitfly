@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from config import PPP_EXPERIMENTS_BASE
+from config import PPP_EXPERIMENTS_BASE, repo_rel
 from services.local_stage import ensure_local
 from services.sample_list import dataset_dir_names, get_split_records
 from services.ttl_cache import ttl_cache
@@ -425,6 +425,10 @@ def discover_prediction_sets() -> list[dict]:
                 exp, g["name_root"], g["instanced_base"]
             )
             prefix = INST_PREFIX
+        exp_dir = base / exp
+        # roots are <exp>/<split>/{processed,instanced}/...; first part = split.
+        splits = [_split_of(r, exp_dir) for r in roots]
+        lead = f"{exp} · "
         sets.append(
             {
                 "id": prefix + logical,
@@ -433,10 +437,23 @@ def discover_prediction_sets() -> list[dict]:
                 "default": False,
                 "source": "ppp",
                 "kind": kind,
+                "folder": repo_rel(exp_dir),
+                "folder_name": exp,
+                "setting": name[len(lead):] if name.startswith(lead) else name,
+                "splits": splits,
+                "best_val": False,
             }
         )
 
     return sets
+
+
+def _split_of(root: Path, exp_dir: Path) -> str:
+    """``val`` / ``test`` for a set root ``<exp>/<split>/...`` (its own name if outside ``exp_dir``)."""
+    try:
+        return root.relative_to(exp_dir).parts[0]
+    except (ValueError, IndexError):
+        return root.name
 
 
 def is_ppp_set(set_id: str | None) -> bool:

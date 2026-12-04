@@ -124,6 +124,27 @@
   color: #e8eaed;
 }
 
+.sample-browser__filters {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.sample-browser__filters .sample-browser__search {
+  flex: 1;
+  min-width: 0;
+}
+
+.sample-browser__pred-filter {
+  flex-shrink: 0;
+  max-width: 50%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #2a2f3a;
+  border-radius: 4px;
+  background: #1a1e28;
+  color: #c8cdd6;
+  font-size: 0.8rem;
+}
+
 .sample-browser__list {
   list-style: none;
   margin: 0;

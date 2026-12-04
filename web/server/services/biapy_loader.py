@@ -11,7 +11,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from config import REPO_ROOT
+from config import REPO_ROOT, repo_rel
 from services.local_stage import ensure_local
 from services.ttl_cache import ttl_cache
 from services.volume_pipeline import (
@@ -27,10 +27,37 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import biapy  # noqa: E402
 
 
+def _with_folder(s: dict) -> dict:
+    """Add the viewer's ``folder`` / ``folder_name`` / ``setting`` / ``splits`` / ``best_val`` fields.
+
+    The folder is the top-level run folder under its results base (``metrics/biapy/<run>``); the
+    setting is BiaPy's run dir inside it (``<run>/results/<run>_0`` → ``<run>_0``).
+    """
+    run_dir = Path(s["path"]).resolve()
+    folder = run_dir
+    for base in biapy.BIAPY_RESULTS_BASES:
+        try:
+            rel = run_dir.relative_to(base.resolve())
+        except ValueError:
+            continue
+        if rel.parts:
+            folder = base.resolve() / rel.parts[0]
+        break
+    return {
+        **s,
+        "name": f"{folder.name} · {run_dir.name}",
+        "folder": repo_rel(folder),
+        "folder_name": folder.name,
+        "setting": run_dir.name,
+        "splits": [],
+        "best_val": False,
+    }
+
+
 @ttl_cache(60)
 def list_prediction_sets() -> list[dict]:
-    """List available prediction sets discovered under the BiaPy results base."""
-    return biapy.discover_prediction_sets()
+    """List available prediction sets discovered under the BiaPy results bases."""
+    return [_with_folder(s) for s in biapy.discover_prediction_sets()]
 
 
 def has_predicted_instances(stem: str, set_id: str | None = None) -> bool:
