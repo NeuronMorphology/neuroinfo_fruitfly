@@ -32,7 +32,7 @@ is the nnU-Net baseline's, unchanged. Only the encoder initialisation differs.
 | What | Path |
 |---|---|
 | nnssl (editable, submodule) | `nnssl-novabro/`: fork `NovaBro/nnssl-novabro`, branch `fisbe-mae` = MIC-DKFZ 3d774e94 + our trainer |
-| nnU-Net master clone (editable, gitignored) | `nnUNet_ssl/` @ ced6fd7 (2.9.0 dev; `nnUNet/` v2.8.1 stays for the baseline) |
+| nnU-Net master clone (editable, gitignored) | `nnUNet_ssl/` @ ced6fd7 (2.9.0 dev; since 2026-12-02 also runs the baseline, v2.8.1 `nnUNet/` deleted) |
 | Overlay / conda env | `env/nnssl.ext3` → `/ext3/miniforge3/envs/nnssl` (py 3.12, torch 2.8.0+cu128, torchvision 0.23.0, timm ≤ 1.0.16) |
 | Converter (tif → nii.gz + pretrain json + split) | `nnssl_work_folder/fisbe_to_nnssl.py` |
 | MAE trainers (committed in the nnssl fork) | `nnssl-novabro/src/nnssl/training/nnsslTrainer/masked_image_modeling/FISBeMAETrainer.py` |
@@ -194,6 +194,46 @@ B1 recipe on Dataset502), **same 500 volumes** as run 2; compaction: decode outp
 | Archive old 63x `datasets/flylight/himanshu` → `/archive/wmz2007/misc/fisbe_himanshu_63x_oldlist_2026-11.tar` (dtn011, tar --compare + sha256; **no delete until the user approves the manifest**) | log `/scratch/wmz2007/archive_staging/archive_himanshu63x.log` |
 | nnssl env: + PyAV 19.0.2, h5py 3.16 (`nnssl_env_install_sbatch.sh` step 4) | 25099769 DONE |
 | Option 1 data: Dataset603_FISBeMAE20x12b (`mcfo20x_12bit_to_nnssl.py`: h5j → uint16 nii.gz native; plan `median` spacing 0.44, order 1; same subjects/split as 602) | `nnssl_prep20x12b_sbatch.sh` 25099883 |
-| Option 1 MAE: `FISBeMAE20xCurTrainer_160ep` (160³, batch 8 on 4 GPUs, **50/50 FISBe/20x crop sampling**), SSL_CONFIG=median | pending |
-| Option 1 finetunes (Dataset502, `FISBeFT_sgdds_180ep` + `_rep2` + `_rep3`, PT_NAME=FISBeMAE20xCur) + scratch `_rep3` | pending |
+| Option 1 MAE: `FISBeMAE20xCurTrainer_160ep` (160³, batch 8 on 4 GPUs, **50/50 FISBe/20x crop sampling**), SSL_CONFIG=median | prep DONE 2026-11-29 (1569/1569, 1.2 TB). Submitted 2026-12-02 (tandon_priority, 4 GPU, 48 CPU, 240 GB, 5 h, STAGE_SSL=0): MAE 25426957 → plan-502 `ptPlans_dynamic__FISBeMAE20xCur` 25426958 (CPU, afterok) |
+| Option 1 finetunes (Dataset502, `FISBeFT_sgdds_180ep` + `_rep2` + `_rep3`, PT_NAME=FISBeMAE20xCur) + scratch `_rep3` | submitted 2026-12-02 (2 GPU each, 5 h): MAE ft-cur1 25426959, ft-cur2 25426966, ft-cur3 25426971 (afterok plan); scratch ft-B1-rep3 25426952 (no MAE dependency, runs now) |
+| Option 1 eval chains (each afterok its finetune): val grid `val_tune_grid_contact.txt` (12 rows) · test predict · test `final_cc_t03` + `final_ct_f04_c05_m100` (B1's frozen setting) at rm 1500/500/800 | `fisbe502_sgdds_scratch_rep3` 25426953 / 25426954 / 25426955, 25426956 · `fisbe502_sgdds_mae20xcur` 25426960 / 25426963 / 25426964, 25426965 · `_rep2` 25426967 / 25426968 / 25426969, 25426970 · `_rep3` 25426972 / 25426973 / 25426974, 25426975. Compare 3 vs 3 with the same fixed decodes: scratch = B1, B1 rep2, rep3 |
 
+
+## float16 storage of Dataset603 (`median_f16`), 2026-12-03
+
+Why: /scratch was at 3.92 of 5 TB, and Dataset603 `median` (z-scored float32 `.b2nd`) took 1.3 TB. Its low mantissa
+bits are noise that ZSTD cannot compress. User decision (2026-12-03): a fork option to store float16 and a float16
+copy of 603. The error is at most 2^-11 relative (≤ 2 raw 12-bit counts), and the MAE already trains under fp16
+autocast. Details: [`nnssl_work_folder.md`](nnssl_work_folder.md), `b2nd_to_float16.py`.
+
+| Item | Job / status |
+|---|---|
+| Fork patches (nnssl-novabro, uncommitted, same working tree as the 3-channel hunks): `ConfigurationPlan.storage_dtype` (default `"float32"`, old plans/checkpoints load unchanged), `cast_for_storage` in `preprocess_and_save`, float32 batches from every loader. Tests `tests/nnssl/test_float16_storage.py` (tests/nnssl: 14 passed) | DONE |
+| Convert `median` → `median_f16` (`b2nd_to_float16.py` via `nnssl_f16_convert_sbatch.sh`, cs, 32 CPUs) | 25553503 DONE (90 min): 1569/1569 files, each read back bit-exact; 1299 GB → 570 GB (**0.439×**), max \|z\| 1097 (float16 max 65504) |
+| CPU check (`nnssl_f16_check_sbatch.sh`) | 25553778 + 25561556 DONE: Option 1 MAE recon check on the same 12 val crops, mse_fg/zero_fg **0.8025 on both** (max per-crop mse_fg diff 0.019); seeded loader batches identical crops, float16 = rounded float32 (max err 0.062 z); `FISBeMAETrainer` on `median_f16` trains/validates on float32 batches, checkpoint's adaptation plan reloads |
+| float32 folder `nnsslPlans_median` (1.2 TiB) | kept until the user approves deleting it. After deletion, 603 runs must use `SSL_CONFIG=median_f16` (results folder `<trainer>__nnsslPlans__median_f16`); Option 1 results under `__median` stay valid (fine-tuning reads the checkpoint, not the preprocessed data) |
+
+## 3-channel MAE pilot (Dataset604), started 2026-12-03
+
+Question: does the MAE learn more when it sees the 3 MCFO colours together? Until now every channel was its own
+single-channel image (69 images for 23 cases), so the encoder never saw colour. Pilot = MAE run 1 with only that
+changed: same 23 FISBe completely train+val cases and split, noresample 0.44 µm, ResEnc-L, 160³, batch 2, SGD lr
+1e-2, 180 × 250 iterations, 1 L40S; input and reconstruction target are (3, Z, Y, X).
+
+Code (details in [`nnssl_work_folder.md`](nnssl_work_folder.md)): `nnssl_work_folder/fisbe_to_nnssl_3ch.py` (one image
+per case, `image_info.channel_paths` = Dataset601's 3 channel files; no new raw files),
+`sbatch/nnssl/nnssl_prep3ch_sbatch.sh`, nnssl fork patches (multi-file channel read in `preprocess_and_save`, shared
+nonzero mask in `normalize_arr`), `FISBeMAE3chTrainer{,_smoke,_180ep}` with `MAEMSELossAllChannels` (stock MAE loss
+sums over channels but divides by the 1-channel mask count → 3× loss), `mae_recon_check.py` reads the channel count
+from the checkpoint (1-channel output unchanged: identical CSV/PNG on MAE run 1). Tests: `tests/nnssl/test_three_channel.py`.
+Fine-tuning needs no change: nnU-Net's pretrained loader repeats the stem only when the checkpoint has fewer
+channels than the downstream data, so a 3-channel stem loads as is.
+
+| Item | Job / status |
+|---|---|
+| Prep Dataset604 (`nnssl_prep3ch_sbatch.sh`, tandon_priority, cs) | 25550162 DONE (16.5 min): 23 images (3, Z, Y, X), 19 GB. 19/23 equal Dataset601's per-channel arrays (max diff < 1e-4); the other 4 have one or two channels whose own nonzero box is shorter in Z (e.g. R22C03 c0 350 vs 399 slices), so the shared crop now keeps the union box |
+| CPU end-to-end check (throwaway job 25552007, cs): trainer init + nnssl adaptation check, one real batch through the dataloader, train/val step, checkpoint → nnU-Net `PretrainedTrainer.load_pretrained_weights` into a 3-channel ResEnc-L | DONE: batch (2, 3, 160, 160, 160), per-channel mean 0.14–0.22 / std 0.86–1.02; first train loss 1.046 (run 1 started at ~1.01, so no 3× scaling); stem loaded verbatim, no in-channel mismatch, 448/448 encoder tensors identical |
+| Smoke `FISBeMAE3chTrainer_smoke` (3 epochs + recon check, 1 L40S, staged, tandon_priority) | 25551875 DONE (11 min, ran as soon as the gpu48 cap went 2 → 16): staging 58 s, epoch 1 220 s (compile), then **80–82 s/epoch** (run 1: 74.6 s; GPU ~90 % vs 96 %, so data loading of 3× the bytes costs ~8 %); train loss 1.15 → 0.99; recon mse_fg/zero_fg 0.829 after 3 epochs. 180 epochs ≈ 4.1 h + startup, fits 5 h |
+| MAE `FISBeMAE3chTrainer_180ep` (same recipe as run 1; recon check after) | 25551950 (afterok smoke) → `metrics/nnssl/nnssl_results/Dataset604_FISBeCompletelyMAE3ch/FISBeMAE3chTrainer_180ep__nnsslPlans__noresample/fold_all/` |
+| Plan + finetunes (Option A, user 2026-12-03): plan-502 `ptPlans_dynamic__FISBeMAE3ch` 25558257 (CPU, afterok MAE) → B1 recipe ×3 on Dataset502 (`FISBeFT_sgdds_180ep` / `_rep2` / `_rep3`, 2 GPU, 5 h, PT_NAME=FISBeMAE3ch, lr 1e-3) | ft-3ch1 25558258 (tandon_advanced), ft-3ch2 25558266 (general), ft-3ch3 25558284 (tandon_advanced); each eval chain uses its finetune's account. First submission (25557014–29, all tandon_priority) cancelled before start and resubmitted across accounts (user, 2026-12-03; fair-share advanced 0.33 vs general 0.24 / priority 0.23 → priority 14361 vs 13410) |
+| Eval chains (each afterok its finetune; same as Option 1): val grid `val_tune_grid_contact.txt` (12 rows) · test predict · test `final_cc_t03` + `final_ct_f04_c05_m100` at rm 1500/500/800 | `fisbe502_sgdds_mae3ch` 25558260 / 25558261 / 25558262, 25558263 · `_rep2` 25558274 / 25558275 / 25558278, 25558281 · `_rep3` 25558288 / 25558290 / 25558295, 25558298. Compare with scratch ×3 (B1, rep2, rep3) and Option 1 ×3 on the same fixed decodes; 1-ch vs 3-ch needs 2 more B2 repeats (deferred: only if 3-ch beats scratch) |
