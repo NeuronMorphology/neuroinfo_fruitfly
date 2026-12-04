@@ -34,7 +34,7 @@ REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
 cd "${REPO_ROOT}"
 source sbatch/nnunet/nnunet_common.sh
 
-EXP="${EXP:-fisbe501_resencL_f0}"
+EXP="${EXP:-fisbe501_resencL_f0_master}"
 SPLIT="${SPLIT:-val}"
 RM_LIST="${RM_LIST:-1500}"
 WORKERS="${WORKERS:-${SLURM_CPUS_PER_TASK:-4}}"

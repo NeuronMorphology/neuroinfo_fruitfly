@@ -19,7 +19,7 @@ Spacing : 0.44 um isotropic (FISBe paper sec. 2.1; the zarrs carry no spacing). 
           <case>.json sidecar next to every image; a missing sidecar silently means spacing (1,1,1),
           which would make nnU-Net resample by 2.27x per axis -> every image folder gets sidecars.
 
-Usage (inside env/nnunet.ext3, see sbatch/nnunet/nnunet_prep_sbatch.sh):
+Usage (inside env/nnssl.ext3, see sbatch/nnunet/nnunet_prep_sbatch.sh):
   python nnunet_work_folder/fisbe_to_nnunet.py --fisbe datasets/fisbe/completely \
       --out "$nnUNet_raw/Dataset501_FISBeCompletely" --workers 8
   --crop Z Y X  : smoke test only, centre a crop on an overlap/multi-instance voxel.

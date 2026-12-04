@@ -71,14 +71,13 @@ All built with `flylight-mcfo` (configs in `data_download_methods/configs/`, rec
 | Dir | Contents | Built by / guide |
 |---|---|---|
 | `nnUNet_raw` | `Dataset501_FISBeCompletely` (from `completely`); `Dataset502/503_FISBeContact{R2,R3}` (images are relative links into 501); `infer_himanshu{,_20x,_r044}` (prediction inputs) | `sbatch/nnunet/nnunet_prep_sbatch.sh`, `nnunet_convert_infer_sbatch.sh`; [`md_guides/nnunet/nnunet_fisbe.md`](../md_guides/nnunet/nnunet_fisbe.md) |
-| `nnUNet_preprocessed` | Dataset501, nnU-Net 2.8.1 | `nnunet_prep_sbatch.sh` |
-| `nnUNet_preprocessed_ssl` | Dataset501/502, nnU-Net master (2.9 dev) | `sbatch/nnssl/nnssl_prep_sbatch.sh`, `nnssl_preprocess_contact_sbatch.sh` |
-| `nnssl_raw`, `nnssl_preprocessed` | `Dataset601_FISBeCompletelyMAE`, `602_FISBeMAE20x`, `603_FISBeMAE20x12b` (image paths in JSON use `$nnssl_raw` / `$nnssl_preprocessed`) | `nnssl_work_folder/*_to_nnssl.py` via `sbatch/nnssl/`; [`md_guides/nnssl/nnssl_fisbe.md`](../md_guides/nnssl/nnssl_fisbe.md) |
+| `nnUNet_preprocessed_ssl` | Dataset501/502, nnU-Net master (2.9 dev), the only nnU-Net since 2026-12-02 (the 2.8.1 `nnUNet_preprocessed` was deleted) | `sbatch/nnunet/nnunet_prep_sbatch.sh` (501), `sbatch/nnssl/nnssl_preprocess_contact_sbatch.sh` (502) |
+| `nnssl_raw`, `nnssl_preprocessed` | `Dataset601_FISBeCompletelyMAE`, `602_FISBeMAE20x`, `603_FISBeMAE20x12b` (603 also as float16 config `median_f16`, 2026-12-03) (image paths in JSON use `$nnssl_raw` / `$nnssl_preprocessed`) | `nnssl_work_folder/*_to_nnssl.py` via `sbatch/nnssl/`; [`md_guides/nnssl/nnssl_fisbe.md`](../md_guides/nnssl/nnssl_fisbe.md) |
 | `biapy-no-aug-zarr` | `completely` as BiaPy ZYXC raw/label zarrs | `biapy_work_folder/biapy_prep_main.py` |
 | `biapy-1k_v1_u8-zarr` | deleted synthetic `1k_v1_u8` in BiaPy format; `test_remaining*` link into `test/` | `sbatch/biapy/biapy_prep_1k_sbatch.sh`; [`md_guides/biapy/biapy_1k_v1_u8.md`](../md_guides/biapy/biapy_1k_v1_u8.md) |
 | `fg_points` | PPP foreground-point CSVs, `fg_points/<name>/<stem>.csv` (`simple_v2` → `/simple_v2/fg_points`) | `sbatch/ppp/prep/prepare_fg_points_sbatch.sh` (`prepare_fg_points_csv.py`) / synthetic generator |
 
-Env defaults pointing here: `sbatch/nnunet/nnunet_common.sh` (`nnUNet_raw`, `nnUNet_preprocessed`),
+Env defaults pointing here: `sbatch/nnunet/nnunet_common.sh` (`nnUNet_raw`, `nnUNet_preprocessed` → `nnUNet_preprocessed_ssl`),
 `sbatch/nnssl/nnssl_common.sh` (`nnssl_raw`, `nnssl_preprocessed`, ...). Some files store old
 `fisbe/...` paths as provenance only: nnssl `valid_imgs.json`, `dataset_info.source` and checkpoint `data.pkl`.
 Nothing reads them at runtime.

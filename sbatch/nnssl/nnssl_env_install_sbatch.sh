@@ -12,7 +12,7 @@
 #   Python 3.12 (nnssl requires >= 3.12), torch 2.8.0+cu128 / torchvision 0.23.0,
 #   nnssl (editable, ./nnssl @ 3d774e94) for MAE pre-training and
 #   nnU-Net master (editable, ./nnUNet_ssl @ ced6fd7, v2.9.0 dev) for nnUNetv2_train_pretrained.
-# Kept separate from env/nnunet.ext3 + ./nnUNet (v2.8.1), which the running baseline chain imports.
+# Since 2026-12-02 this is the only nnU-Net env (the v2.8.1 env/nnunet.ext3 + ./nnUNet were retired).
 # Creates the overlay from the NYU 25 GB template and Miniforge in /ext3 if missing. Idempotent.
 #
 # Do NOT mount env/nnssl.ext3 from any other job while this runs.
@@ -70,7 +70,7 @@ fi
 conda activate /ext3/miniforge3/envs/nnssl
 echo "python=$(which python) $(python --version)"
 
-# 1) torch + torchvision as a matched pair from the cu128 index (same pair as env/nnunet.ext3;
+# 1) torch + torchvision as a matched pair from the cu128 index (same pair as the retired env/nnunet.ext3;
 #    nnU-Net excludes torch 2.9.*). Constraints keep every later install from moving them.
 pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
 CONS=/tmp/nnssl_constraints.txt

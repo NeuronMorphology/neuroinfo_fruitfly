@@ -13,9 +13,9 @@
 # 1000 epochs x 250 iterations (stock schedule) with trainer nnUNetTrainer_ckpt10 (= nnUNetTrainer,
 # checkpoint_latest every 10 epochs). Always runs with --c, so the same script both starts and
 # resumes; chain several 12 h jobs with --dependency=afterany:<prev> (see nnunet_submit_train.sh).
-# 1000 epochs x ~143.6 s (L40S) ~= 40 h -> 4 x 12 h jobs (each restart costs ~25 min: startup + <=10 epochs).
+# 1000 epochs x ~137 s (1 L40S; ~73 s on 2 GPUs) ~= 38 h -> 4 x 12 h jobs (each restart costs ~25 min: startup + <=10 epochs).
 #
-# NNUNET_FLAVOR=master trains with nnU-Net master instead of 2.8.1 (see nnunet_common.sh).
+# Runs nnU-Net master (nnUNet_ssl, env/nnssl.ext3; see nnunet_common.sh). 2.8.1 was retired 2026-12-02.
 #
 # When training has finished (checkpoint_final.{pth,safetensors}), the job instead runs the post-training
 # validation exports needed for decode tuning, keeping both checkpoints' probabilities:

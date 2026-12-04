@@ -64,7 +64,6 @@ else
   case "${ENV}" in
     evaluate) CONDA_ENV=evalinstseg ;;
     webdev)   CONDA_ENV= ;;                              # base env of the overlay
-    nnunet)   CONDA_ENV=/ext3/miniforge3/envs/nnunet ;;
     nnssl)    CONDA_ENV=/ext3/miniforge3/envs/nnssl ;;
     *)        CONDA_ENV="${ENV}" ;;                      # ppp, BiaPy_env, mcfo
   esac

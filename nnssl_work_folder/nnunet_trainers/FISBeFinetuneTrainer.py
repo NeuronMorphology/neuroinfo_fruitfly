@@ -1,8 +1,8 @@
 """nnU-Net (master @ ced6fd7, env/nnssl.ext3) fine-tuning trainers for the FISBe MAE experiment.
 
-Used through nnUNet_extTrainer=nnssl_work_folder/nnunet_trainers. Keep this folder SEPARATE from
-nnunet_work_folder/trainers: the baseline chain (nnU-Net 2.8.1) imports every module in its ext folder, and
-this file imports nnunetv2.training.nnUNetTrainer.pretraining, which 2.8.1 does not have.
+Used through nnUNet_extTrainer=nnssl_work_folder/nnunet_trainers. Kept separate from nnunet_work_folder/trainers
+(the baseline's ext folder): it was needed while the baseline ran on nnU-Net 2.8.1 (retired 2026-12-02), which
+lacks nnunetv2.training.nnUNetTrainer.pretraining.
 
 Base = DynamicPretrainedTrainer_adam_150ep (nnU-Net's short-schedule finetune recipe):
   AdamW, lr 1e-4 with MAE weights / 3e-4 with --from_scratch, linear warmup then poly decay, batch 2,

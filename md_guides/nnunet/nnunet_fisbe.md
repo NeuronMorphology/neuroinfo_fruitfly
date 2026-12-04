@@ -1,7 +1,13 @@
 # nnU-Net v2 on FISBe — instance segmentation via region labels
 
-**Goal:** run [nnU-Net v2](https://github.com/MIC-DKFZ/nnUNet) (v2.8.1) on FISBe *completely* and get
+**Goal:** run [nnU-Net v2](https://github.com/MIC-DKFZ/nnUNet) on FISBe *completely* and get
 **instance** segmentations scored with the same FISBe metrics as PatchPerPix (PPP) and BiaPy.
+
+> **Since 2026-12-02 there is one nnU-Net: master (`nnUNet_ssl/` @ ced6fd7, `env/nnssl.ext3`)**, the same install the
+> nnssl fine-tuning uses. The first baseline ran on v2.8.1 (`nnUNet/`, `env/nnunet.ext3`,
+> `datasets/derived/nnUNet_preprocessed`); a master retrain matched it on test (section "Baseline on nnU-Net master"),
+> so those three were deleted. The 2.8.1 run itself stays in `metrics/nnunet/nnUNet_results` (`.pth`; master can
+> predict with it: `nnUNet_results=$PWD/metrics/nnunet/nnUNet_results`). Sections below that mention 2.8.1 are history.
 
 **Repo root for all submits:** `/scratch/wmz2007/neuroinfo_fruitfly` (scripts use `SLURM_SUBMIT_DIR`).
 
@@ -35,20 +41,20 @@ Thresholds are tuned on the 5 val volumes (rm1500, MEAN S), then frozen and appl
 
 | What | Path |
 |---|---|
-| nnU-Net clone (v2.8.1, editable install, gitignored) | `nnUNet/` |
-| Overlay / conda env | `env/nnunet.ext3` → `/ext3/miniforge3/envs/nnunet` (py 3.11, torch 2.8.0+cu128, torchvision 0.23.0, nnunetv2 2.8.1, zarr<3) |
+| nnU-Net clone (master @ ced6fd7, 2.9 dev, editable install, gitignored) | `nnUNet_ssl/` (v2.8.1 `nnUNet/` deleted 2026-12-02) |
+| Overlay / conda env | `env/nnssl.ext3` → `/ext3/miniforge3/envs/nnssl` (py 3.12, torch 2.8.0, nnunetv2 master + nnssl; built by `sbatch/nnssl/nnssl_env_install_sbatch.sh`) |
 | Converter (zarr → nnU-Net raw) | `nnunet_work_folder/fisbe_to_nnunet.py` |
 | Custom trainer (`nnUNet_extTrainer`) | `nnunet_work_folder/trainers/nnUNetTrainer_ckpt10.py` (stock + checkpoint every 10 epochs) |
 | Instance decoder | `nnunet_work_folder/decode_instances.py` |
 | FISBe scorer (PPP-identical evalinstseg call) | `nnunet_work_folder/score_fisbe.py` |
 | Val tuning grid / ranking | `nnunet_work_folder/val_tune_grid.txt`, `nnunet_work_folder/collect_scores.py` |
 | Shared job settings | `sbatch/nnunet/nnunet_common.sh` |
-| Jobs | `sbatch/nnunet/nnunet_{env_install,gpu_check,prep,benchmark,train,predict,decode_eval}_sbatch.sh`, `nnunet_submit_train.sh` |
+| Jobs | `sbatch/nnunet/nnunet_{gpu_check,prep,benchmark,train,predict,decode_eval,convert_infer}_sbatch.sh`, `nnunet_submit_train.sh` |
 | Logs | `sbatch/nnunet/logs/`, GPU util `gpu_log/nnunet/` |
 | nnU-Net raw | `datasets/derived/nnUNet_raw/Dataset501_FISBeCompletely/` (imagesTr 23, labelsTr 23, imagesTs 7, `splits_final.json`) |
-| nnU-Net preprocessed | `datasets/derived/nnUNet_preprocessed/Dataset501_FISBeCompletely/` |
-| nnU-Net results | `metrics/nnunet/nnUNet_results/Dataset501_FISBeCompletely/nnUNetTrainer_ckpt10__nnUNetResEncUNetLPlans__3d_fullres/fold_0/` |
-| Val tuning / test outputs | `metrics/nnunet/fisbe501_resencL_f0/{val_tune,test}/` |
+| nnU-Net preprocessed | `datasets/derived/nnUNet_preprocessed_ssl/Dataset501_FISBeCompletely/` (+ master `fg_sampling/` store) |
+| nnU-Net results | `metrics/nnunet/nnUNet_results_master/Dataset501_FISBeCompletely/nnUNetTrainer_ckpt10__nnUNetResEncUNetLPlans__3d_fullres/fold_0/` (2.8.1 run: `metrics/nnunet/nnUNet_results/...`) |
+| Val tuning / test outputs | `metrics/nnunet/fisbe501_resencL_f0_master/{val_tune,test}/` (2.8.1 run: `fisbe501_resencL_f0`) |
 
 ## Data facts used
 
@@ -66,7 +72,7 @@ Thresholds are tuned on the 5 val volumes (rm1500, MEAN S), then frozen and appl
 ## Stages and commands
 
 ```text
-S1 env install + GPU check   sbatch sbatch/nnunet/nnunet_env_install_sbatch.sh
+S1 env install + GPU check   sbatch sbatch/nnssl/nnssl_env_install_sbatch.sh       (env/nnssl.ext3, nnU-Net master)
                              sbatch --dependency=afterok:<id> sbatch/nnunet/nnunet_gpu_check_sbatch.sh
 S2+S3 convert + plan/prep    sbatch sbatch/nnunet/nnunet_prep_sbatch.sh            (CPU, partition cs)
 S4 benchmark (5 epochs)      sbatch sbatch/nnunet/nnunet_benchmark_sbatch.sh       (L40S, 32 CPUs)
@@ -74,7 +80,7 @@ S5 train fold 0, 1000 ep     bash sbatch/nnunet/nnunet_submit_train.sh 5        
                              -> also exports validation_final/ and validation_best/ probabilities
 S6 val decode tuning         GRID=nnunet_work_folder/val_tune_grid.txt sbatch --export=ALL --array=1-14 \
                                sbatch/nnunet/nnunet_decode_eval_sbatch.sh
-                             python3 nnunet_work_folder/collect_scores.py metrics/nnunet/fisbe501_resencL_f0/val_tune
+                             python3 nnunet_work_folder/collect_scores.py metrics/nnunet/fisbe501_resencL_f0_master/val_tune
 S7 test                      CKPT=<final|best> sbatch --export=ALL sbatch/nnunet/nnunet_predict_sbatch.sh
                              SPLIT=test NAME=<best val setting> CKPT=.. MODE=.. T_FG=.. T_C=.. MIN_CORE=.. \
                                RM_LIST="1500 500 800" sbatch --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
@@ -83,9 +89,9 @@ S7 test                      CKPT=<final|best> sbatch --export=ALL sbatch/nnunet
 Runtime activation (any job):
 
 ```bash
-singularity exec --nv --overlay env/nnunet.ext3:ro \
+singularity exec --nv --overlay env/nnssl.ext3:ro \
   /share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif \
-  /bin/bash -c 'source /ext3/env.sh; conda activate /ext3/miniforge3/envs/nnunet; nnUNetv2_train ...'
+  /bin/bash -c 'source /ext3/env.sh; conda activate /ext3/miniforge3/envs/nnssl; nnUNetv2_train ...'
 ```
 
 Set `nnUNet_raw`, `nnUNet_preprocessed`, `nnUNet_results` and `nnUNet_extTrainer` as in
@@ -124,6 +130,7 @@ Set `nnUNet_raw`, `nnUNet_preprocessed`, `nnUNet_results` and `nnUNet_extTrainer
 | S1 env install + GPU check | DONE 2026-11-20 (23853809, 23853810): torch 2.8.0+cu128 on L40S; ResEnc-L-like 128³ bs2 step 0.14 s compiled, 6 GB |
 | S2–S3 convert + plan/prep | DONE (23854296, 10 min): 23 train+val, 7 test; plan patch 128×224×256, bs 2, 0.44 iso, z-score ×3; preprocessed 11 GB; overlap counts match GT scan |
 | Oracle decode check (val, GT-derived probs, rm1500) | DONE: cc S 0.689 mean / 0.671 pooled; contact S 0.865 / 0.812 (decode ceilings) → `metrics/nnunet/oracle/val_tune/` |
+| GT ceilings, val + test (`nnunet_gt_oracle_sbatch.sh`, job 25558461, rm1500, S mean / pooled) | DONE 2026-12-03: GT itself 1.000; flat single-label GT val 0.998 / 0.997, test 1.000 / 1.000; r1 cc val 0.689 / 0.671, test 0.835 / 0.771; r1 contact val 0.865 / 0.812, test 0.958 / 0.950; r2 contact val 0.860 / 0.806, test 0.943 / 0.922 → `metrics/oracle/<split>/` (`ranking_rm1500.csv`); report `md_guides/experiments/fisbe_gt_ceilings.md` |
 | S4 benchmark | DONE 23869024: fastest epoch 142.6 s on L40S (1000 ep ≈ 40 h) |
 | S5 train fold 0 | 23869025 cancelled at epoch 39 (resumes from epoch-29 checkpoint) → 12 h chain 23876715 → 16 → 17 → 18 (afterany, --c) |
 | S6–S7 | DONE 2026-11-22: val best `final_cc_t03` S 0.4405; test rm1500 S 0.592 mean / 0.502 pooled |
@@ -186,9 +193,10 @@ sbatch scripts to the nnssl overlay, `datasets/derived/nnUNet_preprocessed_ssl` 
 |---|---|
 | Option 1 predict / decode-eval / compare | DONE 2026-11-30: 25248721 (L40S, 22 min) / 25248722 / 25248724. Probabilities: max abs diff ≤ 6.5e-3 (float16), mean ≤ 1.8e-8, fg flips at t 0.3 ≤ 5e-8 of voxels. Scores `final_cc_t03` **identical** to 2.8.1 at rm1500 (S 0.5924 mean / 0.5024 pooled, avF1 0.6285, FS 2, FM 7, nPred 26), rm500 and rm800 → master reproduces the baseline |
 | Option 2 train chain, 1 × L40S | 25255345 (TIMEOUT, epochs 0–302) → 25255346 (12 h, to ~epoch 610), 137–139 s/epoch, GPU 98 %; pending 47/48/49 cancelled 2026-12-01 → `metrics/nnunet/nnUNet_results_master/.../fold_0` |
-| Option 2 train chain, **2 × L40S DDP** from ~epoch 610 (speed-up; batch 2 = 1 per GPU, so the run is 1-GPU for epochs 0–~610 and DDP after) | submitted 2026-12-01, tandon_priority, 48 CPUs: 25332836 → 25332837 (afterany 25255346); expected ~74 s/epoch (nnssl 2-GPU runs) |
-| Option 2 val grid (14 settings, afterok 25332837) | array 25332838 (replaces cancelled 25255350) → `metrics/nnunet/fisbe501_resencL_f0_master/val_tune/` |
-| Option 2 test (val-selected setting) | pending val ranking |
+| Option 2 train chain, **2 × L40S DDP** from ~epoch 610 (speed-up; batch 2 = 1 per GPU, so the run is 1-GPU for epochs 0–~610 and DDP after) | DONE 2026-12-02 02:34: 25332836 (9 h 10 m incl. val exports; epochs 600–999 at 73 s/epoch median) → 25332837 (nothing left, 1 s). `validation_final` Dice neuron/contact/overlap 0.759 / 0.0015 / 0.000 (2.8.1: 0.760); `validation_best` 0.763 |
+| Option 2 val grid (14 settings, afterok 25332837) | DONE 2026-12-02 (25332838_1-14, ~3.5 min each). rm1500 mean S: **best_cc_t04 0.3730** (top), final_cc_t03 0.3705; top 8 settings within 0.003 (2.8.1 run: final_cc_t03 0.4405). The whole gap is one val volume: VT033614-20171124_64_H5 0.613 → 0.267 (one extra merge, FM 0 → 1); the other 4 volumes are within ±0.01. Consistent with run-to-run noise (B1 repeat: ~0.08 S); unlike 2.8.1, `checkpoint_best` is usable here |
+| Option 2 test (val-selected setting `best_cc_t04`, plus `final_cc_t03` for comparison with 2.8.1) | DONE 2026-12-02: predict best 25426948 / final 25426949 (22 min each) → decode-eval 25426950 / 25426951 → `metrics/nnunet/fisbe501_resencL_f0_master/test/`. Test S mean / pooled at rm1500: **`best_cc_t04` 0.6005 / 0.5171** (rm800 0.586, rm500 0.567; FS 1, FM 5); `final_cc_t03` 0.5817 / 0.4905 (rm800 0.575, rm500 0.566). 2.8.1 `final_cc_t03`: 0.5924 / 0.5024 (rm800 0.579, rm500 0.549; FS 2, FM 7). → **master training matches 2.8.1 within noise (±0.01 S on test)**; the val gap was one merge on one volume |
+| Retire 2.8.1 (user OK 2026-12-02) | `nnunet_common.sh` is master-only (`NNUNET_FLAVOR` other than master → error); default EXP `fisbe501_resencL_f0_master`; `nnunet_env_install_sbatch.sh` removed (env = `sbatch/nnssl/nnssl_env_install_sbatch.sh`); `nnssl_prep_sbatch.sh` step 3 only checks the ssl copy. Deleted: `nnUNet/` (clean v2.8.1 clone), `env/nnunet.ext3` (27 GB), `datasets/derived/nnUNet_preprocessed` (11 GB; every file also in `nnUNet_preprocessed_ssl`) and the `fisbe/nnUNet_preprocessed` shim link. Kept: `metrics/nnunet/nnUNet_results` + `fisbe501_resencL_f0*` (2.8.1 results) |
 
 ## Next upgrades (after the first result)
 

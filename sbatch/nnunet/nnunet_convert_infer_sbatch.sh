@@ -16,7 +16,8 @@
 #   DS=himanshu_r044 SPACING="0.44 0.44 0.44"   sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
 #   DS=himanshu_20x  SPACING_ATTR=voxel_size_um sbatch --export=ALL sbatch/nnunet/nnunet_convert_infer_sbatch.sh
 # Env: DS (required), SPACING "Z Y X" or SPACING_ATTR (zarr attr, X Y Z), ZARR_DIR (<dataset_dir DS>/test),
-#      OUT (infer folder), CONVERT_WORKERS (8), OVERWRITE=1.
+#      OUT (infer folder), CONVERT_WORKERS (8), OVERWRITE=1,
+#      CASES (comma-separated case names; default every zarr in ZARR_DIR).
 
 set -euo pipefail
 REPO_ROOT="${SLURM_SUBMIT_DIR:?submit from the repo root}"
@@ -39,8 +40,8 @@ else
   echo "Error: set SPACING=\"Z Y X\" or SPACING_ATTR=<attr>" >&2; exit 1
 fi
 
-echo "=== convert ${ZARR_DIR} -> ${OUT} (${SP_ARG}) $(date) ==="
+echo "=== convert ${ZARR_DIR} -> ${OUT} (${SP_ARG}${CASES:+, $(tr , "\n" <<< "${CASES}" | wc -l) listed cases}) $(date) ==="
 nnunet_exec "python -u nnunet_work_folder/zarr_to_nnunet_infer.py --zarr-dir '${ZARR_DIR}' --out '${OUT}' \
-  ${SP_ARG} --workers ${CONVERT_WORKERS} ${OVERWRITE:+--overwrite}"
+  ${SP_ARG} --workers ${CONVERT_WORKERS} ${OVERWRITE:+--overwrite} ${CASES:+--cases '${CASES}'}"
 du -sh "${OUT}"
 echo "=== done $(date) ==="

@@ -14,10 +14,10 @@
 #   metrics/nnunet/${EXP}/test/nnunet_out_${CKPT}/<case>.{tif,json,npz,pkl}
 # Submit from repo root:
 #   CKPT=final sbatch --export=ALL sbatch/nnunet/nnunet_predict_sbatch.sh      (or CKPT=best)
-# Env: CKPT (final|best), EXP (fisbe501_resencL_f0), INPUT_DIR (default imagesTs), OUT_DIR, TTA=0 to disable
+# Env: CKPT (final|best), EXP (fisbe501_resencL_f0_master), INPUT_DIR (default imagesTs), OUT_DIR, TTA=0 to disable
 #      mirroring, NPP/NPS (preprocess/export workers, default 4; lower them for huge volumes, e.g. 63x native),
 #      CONTINUE=1 (--continue_prediction: skip cases already predicted, for a resubmit),
-#      NNUNET_FLAVOR=master (predict with nnU-Net master; it also reads 2.8.1 .pth checkpoints).
+#      nnUNet_results=$PWD/metrics/nnunet/nnUNet_results EXP=<new name> predicts with the retired 2.8.1 run (.pth).
 # GT-less sets (e.g. Himanshu): INPUT_DIR from nnunet_convert_infer_sbatch.sh,
 #      OUT_DIR=metrics/nnunet/${EXP}/<DS>/nnunet_out_${CKPT}.
 
@@ -27,7 +27,7 @@ cd "${REPO_ROOT}"
 source sbatch/nnunet/nnunet_common.sh
 
 CKPT="${CKPT:-final}"
-EXP="${EXP:-fisbe501_resencL_f0}"
+EXP="${EXP:-fisbe501_resencL_f0_master}"
 INPUT_DIR="${INPUT_DIR:-${nnUNet_raw}/${DATASET_NAME}/imagesTs}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/metrics/nnunet/${EXP}/test/nnunet_out_${CKPT}}"
 CKPT_FILE="$(ckpt_file "${CKPT}")" || { echo "Error: ${RUN_DIR}/checkpoint_${CKPT}.{safetensors,pth} missing" >&2; exit 1; }

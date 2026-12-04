@@ -4,30 +4,25 @@
 #   source sbatch/nnunet/nnunet_common.sh
 # Everything here is overridable from the environment (sbatch --export=ALL,VAR=...).
 #
-# NNUNET_FLAVOR picks the nnU-Net code base:
-#   2.8.1  (default) ./nnUNet v2.8.1 in env/nnunet.ext3, datasets/derived/nnUNet_preprocessed, metrics/nnunet/nnUNet_results
-#   master           ./nnUNet_ssl (master ced6fd7, 2.9 dev) in env/nnssl.ext3, datasets/derived/nnUNet_preprocessed_ssl (same
-#                    plans/splits + master's fg_sampling store), metrics/nnunet/nnUNet_results_master.
-#                    Master writes checkpoint_*.safetensors; use ckpt_file to find a checkpoint.
-NNUNET_FLAVOR="${NNUNET_FLAVOR:-2.8.1}"
+# nnU-Net code base: ./nnUNet_ssl (master ced6fd7, 2.9 dev) in env/nnssl.ext3, the same install the nnssl fine-tuning
+# uses. Preprocessed data: datasets/derived/nnUNet_preprocessed_ssl (ResEnc-L plans + splits + master's fg_sampling
+# store). Results: metrics/nnunet/nnUNet_results_master. Master writes checkpoint_*.safetensors and still reads the
+# old .pth checkpoints; use ckpt_file to find either.
+# The v2.8.1 setup (./nnUNet, env/nnunet.ext3, datasets/derived/nnUNet_preprocessed) was retired on 2026-12-02 after
+# the master retrain matched it on test. Its run stays in metrics/nnunet/nnUNet_results (.pth); to predict
+# with it, set nnUNet_results=$PWD/metrics/nnunet/nnUNet_results (see md_guides/nnunet/nnunet_fisbe.md).
+if [[ -n "${NNUNET_FLAVOR:-}" && "${NNUNET_FLAVOR}" != master ]]; then
+  echo "Error: NNUNET_FLAVOR=${NNUNET_FLAVOR}: nnU-Net 2.8.1 was retired 2026-12-02; only master is installed" >&2; exit 1
+fi
+NNUNET_FLAVOR=master
 
 SIF="${SIF:-/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif}"
 EVAL_OVERLAY="${EVAL_OVERLAY:-${REPO_ROOT}/env/evaluate.ext3}"       # conda env evalinstseg (decode + FISBe scoring)
-case "${NNUNET_FLAVOR}" in
-  2.8.1)
-    NNUNET_OVERLAY="${NNUNET_OVERLAY:-${REPO_ROOT}/env/nnunet.ext3}"   # conda env nnunet (py3.11, torch 2.8.0, nnunetv2 2.8.1)
-    NNUNET_ENV_PREFIX="${NNUNET_ENV_PREFIX:-/ext3/miniforge3/envs/nnunet}"
-    _NN_PP_DEFAULT="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed"
-    _NN_RESULTS_DEFAULT="${REPO_ROOT}/metrics/nnunet/nnUNet_results"
-    _NN_CACHE_TAG=nnunet ;;
-  master)
-    NNUNET_OVERLAY="${NNUNET_OVERLAY:-${REPO_ROOT}/env/nnssl.ext3}"    # conda env nnssl (py3.12, torch 2.8.0, nnunetv2 master)
-    NNUNET_ENV_PREFIX="${NNUNET_ENV_PREFIX:-/ext3/miniforge3/envs/nnssl}"
-    _NN_PP_DEFAULT="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed_ssl"
-    _NN_RESULTS_DEFAULT="${REPO_ROOT}/metrics/nnunet/nnUNet_results_master"
-    _NN_CACHE_TAG=nnunet_master ;;
-  *) echo "Error: NNUNET_FLAVOR must be 2.8.1 or master (got '${NNUNET_FLAVOR}')" >&2; exit 1 ;;
-esac
+NNUNET_OVERLAY="${NNUNET_OVERLAY:-${REPO_ROOT}/env/nnssl.ext3}"      # conda env nnssl (py3.12, torch 2.8.0, nnunetv2 master)
+NNUNET_ENV_PREFIX="${NNUNET_ENV_PREFIX:-/ext3/miniforge3/envs/nnssl}"
+_NN_PP_DEFAULT="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed_ssl"
+_NN_RESULTS_DEFAULT="${REPO_ROOT}/metrics/nnunet/nnUNet_results_master"
+_NN_CACHE_TAG=nnunet_master
 
 # ---- dataset / model identity ----
 DATASET_ID="${DATASET_ID:-501}"
@@ -45,8 +40,8 @@ export nnUNet_results="${nnUNet_results:-${_NN_RESULTS_DEFAULT}}"
 export nnUNet_extTrainer="${nnUNet_extTrainer:-${REPO_ROOT}/nnunet_work_folder/trainers}"
 RUN_DIR="${nnUNet_results}/${DATASET_NAME}/${TRAINER}__${PLANS}__${CONFIG}/fold_${FOLD}"
 
-# ckpt_file <final|best|latest>: path of ${RUN_DIR}/checkpoint_<name>.safetensors (master) or .pth (2.8.1 and
-# older), whichever exists; prints nothing and returns 1 if neither does.
+# ckpt_file <final|best|latest>: path of ${RUN_DIR}/checkpoint_<name>.safetensors (master) or .pth (old 2.8.1
+# runs), whichever exists; prints nothing and returns 1 if neither does.
 ckpt_file() {
   local f
   for f in "${RUN_DIR}/checkpoint_${1}.safetensors" "${RUN_DIR}/checkpoint_${1}.pth"; do

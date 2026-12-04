@@ -16,7 +16,7 @@ Modes (all connectivity is 26 = 3x3x3; 6-connectivity shatters 1-3 voxel neurite
             (skimage watershed on a flat image, mask = component, 26-conn -> geodesic nearest core);
             fg components with <= 1 core stay one instance.
 
-Runs in env/evaluate.ext3 (numpy, scipy, scikit-image, zarr 2) or env/nnunet.ext3.
+Runs in env/evaluate.ext3 (numpy, scipy, scikit-image, zarr 2).
   python nnunet_work_folder/decode_instances.py --npz-dir <dir> --out <dir> --mode contact \
       --t-fg 0.5 --t-c 0.5 --min-core 20 [--gt-dir datasets/fisbe/completely/val] [--workers 4]
 """

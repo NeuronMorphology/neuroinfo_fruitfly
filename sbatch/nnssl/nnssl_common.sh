@@ -31,8 +31,8 @@ FT_PLANS="ptPlans_dynamic__${PT_NAME}"
 CONFIG=3d_fullres
 FOLD="${FOLD:-0}"
 export nnUNet_raw="${nnUNet_raw:-${REPO_ROOT}/datasets/derived/nnUNet_raw}"
-# Separate copy of datasets/derived/nnUNet_preprocessed/Dataset501 (made by nnssl_prep_sbatch.sh): nnU-Net 2.9 adds a
-# sampling-location store to the preprocessed folder, and the original is re-staged by the 2.8.1 baseline chain.
+# nnU-Net master's preprocessed tree (shared with the baseline scripts, sbatch/nnunet/nnunet_common.sh); master adds
+# a sampling-location store (fg_sampling/) to each preprocessed folder.
 export nnUNet_preprocessed="${nnUNet_preprocessed:-${REPO_ROOT}/datasets/derived/nnUNet_preprocessed_ssl}"
 export nnUNet_results="${nnUNet_results:-${REPO_ROOT}/metrics/nnssl/nnUNet_results}"
 export nnUNet_extTrainer="${nnUNet_extTrainer:-${REPO_ROOT}/nnssl_work_folder/nnunet_trainers}"

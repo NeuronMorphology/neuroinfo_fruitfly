@@ -12,8 +12,8 @@
 #  1) nnssl raw: FISBe completely train+val (23 cases x 3 MCFO channels = 69 single-channel .nii.gz images)
 #     + pretrain_data.json + splits_final.json (fold-0 split by subject)   [nnssl_work_folder/fisbe_to_nnssl.py]
 #  2) nnssl_plan_and_preprocess -c noresample (fingerprint, plans, z-score, blosc2)
-#  3) a private copy of datasets/derived/nnUNet_preprocessed/Dataset501_FISBeCompletely -> datasets/derived/nnUNet_preprocessed_ssl/
-#     (nnU-Net 2.9 adds files to the preprocessed folder; the 2.8.1 baseline chain re-stages the original)
+#  3) check that datasets/derived/nnUNet_preprocessed_ssl/Dataset501_FISBeCompletely exists (made by
+#     sbatch/nnunet/nnunet_prep_sbatch.sh; until 2026-12-02 it was copied from the retired 2.8.1 tree)
 # Idempotent: finished steps are skipped. Submit from repo root:
 #   sbatch sbatch/nnssl/nnssl_prep_sbatch.sh
 
@@ -25,7 +25,6 @@ NP="${NP:-8}"
 
 SSL_RAW="${nnssl_raw}/${SSL_DATASET_NAME}"
 SSL_PP="${nnssl_preprocessed}/${SSL_DATASET_NAME}"
-SRC_PP="${REPO_ROOT}/datasets/derived/nnUNet_preprocessed/${DATASET_NAME}"
 
 echo "=== 1) convert $(date) ==="
 nnssl_exec "python -u nnssl_work_folder/fisbe_to_nnssl.py --dataset ${SSL_DATASET_NAME} --workers ${NP}"
@@ -46,15 +45,7 @@ print('reader', p['image_reader_writer'], 'transpose', p['transpose_forward'], '
 print('${SSL_CONFIG}:', {k: c.get(k) for k in ('spacing', 'spacing_style', 'normalization_schemes', 'data_identifier')})
 PY"
 
-echo "=== 3) private nnU-Net preprocessed copy $(date) ==="
-# Copy once only: nnU-Net 2.9 later adds its sampling-location store to the copy; re-syncing would mix states.
-if [[ -d "${PP_PERSIST}/${DATASET_NAME}" ]]; then
-  echo "exists, not touched: ${PP_PERSIST}/${DATASET_NAME}"
-else
-  mkdir -p "${PP_PERSIST}/.partial"
-  rsync -a "${SRC_PP}" "${PP_PERSIST}/.partial/"
-  mv "${PP_PERSIST}/.partial/${DATASET_NAME}" "${PP_PERSIST}/${DATASET_NAME}"
-  rmdir "${PP_PERSIST}/.partial"
-fi
+echo "=== 3) nnU-Net preprocessed ${DATASET_NAME} $(date) ==="
+[[ -d "${PP_PERSIST}/${DATASET_NAME}" ]] || { echo "Error: ${PP_PERSIST}/${DATASET_NAME} missing: run sbatch/nnunet/nnunet_prep_sbatch.sh" >&2; exit 1; }
 du -sh "${PP_PERSIST}/${DATASET_NAME}"
 echo "=== done $(date) ==="

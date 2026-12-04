@@ -9,7 +9,7 @@
 #SBATCH --output=sbatch/nnunet/logs/%x-%j.out
 #SBATCH --error=sbatch/nnunet/logs/%x-%j.err
 
-# Short GPU smoke test of env/nnunet.ext3: CUDA visible, a 3D conv runs under AMP, and
+# Short GPU smoke test of env/nnssl.ext3 (nnU-Net master): CUDA visible, a 3D conv runs under AMP, and
 # torch.compile works in the CUDA 12.1 image. Submit from repo root:
 #   sbatch sbatch/nnunet/nnunet_gpu_check_sbatch.sh
 
@@ -20,10 +20,10 @@ SIF="/share/apps/images/cuda12.1.1-cudnn8.9.0-devel-ubuntu22.04.2.sif"
 export TRITON_CACHE_DIR="${SLURM_TMPDIR:-/tmp}/triton" TORCHINDUCTOR_CACHE_DIR="${SLURM_TMPDIR:-/tmp}/inductor"
 nvidia-smi
 
-singularity exec --nv --overlay env/nnunet.ext3:ro "${SIF}" /bin/bash -s <<'INNER'
+singularity exec --nv --overlay env/nnssl.ext3:ro "${SIF}" /bin/bash -s <<'INNER'
 set -eo pipefail
 source /ext3/env.sh
-conda activate /ext3/miniforge3/envs/nnunet
+conda activate /ext3/miniforge3/envs/nnssl
 python - <<'PY'
 import time, torch
 print("torch", torch.__version__, "cuda", torch.version.cuda, "available", torch.cuda.is_available())
