@@ -1,6 +1,6 @@
 # How the `data_download_methods/` pipeline works
 
-Last updated 2026-12-14.
+Last updated 2026-12-17.
 
 This guide follows a FlyLight MCFO dataset from the public Janelia bucket (`s3://janelia-flylight-imagery`) to
 `datasets/flylight/<name>/test/*.zarr`. It explains each stage: what it does, what it writes, and how it resumes.
@@ -200,11 +200,16 @@ The other selects took 3 min (`mcfo20x_elife_2k`, 3,060 lines) and 6 min (`mcfo4
 4. **Resample.** Only if `voxel_size_um` is set and differs from the source. `resample` runs per channel
    (`skimage.transform.resize`, linear, anti-aliased) on the 12-bit data and rounds back to uint16. Attrs record the
    source voxel size and shape, and the effective voxel size after the shape is rounded.
-5. **Normalize.** Only if `normalize` is set. It computes the float array (float16 by default) from the 12-bit
-   data, never from the reduced bit depth:
+5. **Normalize.** Only if `normalize` is set. It computes the array from the 12-bit data, never from the
+   reduced bit depth:
    - `clip`: `clip(raw, 0, clipmax) / clipmax`;
-   - `percentile` and `minmax`: per channel.
-6. **Bit depth** (`to_bits`):
+   - `percentile` and `minmax`: per channel, to 0..1;
+   - `zscore`: per channel, `(raw - mean) / std` over the whole volume (nnssl's z-score).
+
+   `dtype` sets how it is stored: float16 (default), float32, or uint8. With uint8, `[lo, hi]` maps linearly to
+   0..255 and is clipped. `lo, hi` are 0, 1 for the 0..1 methods, and `u8_min`, `u8_max` for zscore (default
+   −0.5, 31.375 = 1/8 sd per level). The attrs give `u8_scale` and `u8_offset`: `value ≈ u8 * u8_scale + u8_offset`.
+6. **Bit depth** (`to_bits`), skipped when `write_raw: false`:
    - 8: uint8 `min(raw >> 4, 255)`;
    - 12: uint16, unchanged;
    - 16: uint16 `min(raw, 4095) << 4`.
@@ -223,13 +228,16 @@ Around the volumes, the stage also does this:
 - **Smoke test.** `convert.limit: N` converts only the first N rows.
 
 **Zarr output.** All current sets use zarr. Each `<stem>.zarr` holds:
-- **Arrays:** `volumes/raw` (C, Z, Y, X), plus `volumes/raw_normalized` if `normalize` is set. Chunks are
+- **Arrays:** `volumes/raw` (C, Z, Y, X) unless `write_raw: false`, plus `volumes/raw_normalized` if
+  `normalize` is set. Chunks are
   `(1, *convert.chunks)`, clipped to the volume; compression is Blosc zstd level 3 with bitshuffle.
 - **Root attrs:**
   - `voxel_size_um` [x, y, z];
   - `publishing_name` (the line), `image_id`, `release`, `slide_code`, `objective`, `area`, `sex`;
   - `stack`, `alignment_space`, `source_s3_key`, `voxel_size_source`;
-  - `bits`, `raw_value_max`, `raw_u8_shift` (8-bit only), `normalization`;
+  - `bits`, `raw_value_max`, `raw_u8_shift` (8-bit only), all three only when raw is written;
+  - `normalization`: the method and the values used (`low`/`high`, or `mean`/`std` for zscore, in 12-bit units),
+    plus `u8_scale` and `u8_offset` for uint8;
   - the resampling attrs, when the volume was resampled.
 
 `<stem>` is the h5j name without `_stack.h5j`, e.g. `R67A09-20140626_19_A8-f-20x-brain-GAL4-unaligned`. Aligned
@@ -348,6 +356,12 @@ CONFIG=$C STAGE=select SET="select.offline=true" sbatch $A ...
     0.44 µm isotropic.
 - **8 bits drop the low 4 bits.** Values step by 16 and raw < 16 becomes 0. The 12-bit source stays in
   `downloads/`, and `normalize` always works from the 12-bit data.
+- **8-bit z-score clips the brightest voxels.** MCFO stacks are mostly background, so z is very skewed: on 40x
+  stacks the 99.99th percentile is at z ≈ 33–46. The default range (z ≤ 31.375) saturates about 0.01–0.02 % of
+  voxels at 255. Raise `u8_max` to keep more of the top, at the cost of coarser steps. It also keeps the background
+  noise that `bits: 8` raw zeroes, so on 40x stacks it is ~119 MB per volume against 32 MB (`u8_min: 0`: ~74 MB).
+- **`write_raw: false` sets have no `volumes/raw`.** The web viewer and the nnssl/nnU-Net conversion scripts
+  read `volumes/raw`, so they cannot use such a set until they learn to read `raw_normalized`.
 - **Rerunning with new settings skips finished volumes.** Changing `bits`, `normalize` or `chunks` and rerunning
   into the same `convert.out` skips every finished volume. Use a new `out`, or `--set convert.overwrite=true`.
 - **File quota.** Each zarr chunk is one file, so small `chunks` multiply the file count. A 3 × 152 × 1024² volume
