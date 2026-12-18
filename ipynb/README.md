@@ -12,6 +12,8 @@ Notebooks are grouped by topic. **Status** says whether a notebook can still run
 |---|---|---|---|
 | `fisbe_eda.ipynb` | Opens FISBe `completely` volumes, builds the tiff copy for BiaPy, views PPP and BiaPy results | `datasets/fisbe/completely/`, PPP `ppp_experiments/`, `biapy_work_folder/results/`, `fisbe/biapy/` | partial. The `completely` section runs; the PPP/BiaPy result sections and `raw_normalized` are gone. ⚠ the tiff cell runs `shutil.rmtree("fisbe/biapy")` |
 | `split_eda.ipynb` | Split-GAL4 screen lines vs eLife cell-type table, MCFO line lists | `data_download_methods/cell_split/*.csv` | runnable |
+| `flylight-eda.ipynb` | Browse the eLife 98405 cell-type lines table (load, value counts, lookup/filter) | `data_download_methods/cell_split/elife-98405-fig1-data1-v2.xlsx - Cell type lines.csv` | runnable |
+| `h5j_specs.ipynb` | Bit depth, value range, dimensions and voxel size of the downloaded FlyLight `.h5j` stacks (one walkthrough + a table of all) | `downloads/**/*.h5j`; needs PyAV (`av`) in the `basic` kernel | runnable |
 | `eda_images.ipynb` | Raw/skeleton image viewing and skeletonization animation (PyImageJ) | hard-coded laptop `PROJECT_DIR`, `skeletons/` | record-only |
 | `gt_connectivity.ipynb` | 26-connected component check per `gt_instances` channel | `imaging_helpers_hpc/output/gt_instance_connectivity.csv` | runnable |
 
