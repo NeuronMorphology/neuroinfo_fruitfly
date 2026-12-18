@@ -79,6 +79,20 @@ This is what makes dim fluorescence readable. `to_display_uint8()` then scales t
 `0–255`. For multi-channel raw data, `normalize_rgb_stack()` / `to_display_rgb_*`
 apply the *same* stretch across channels and pack them into an RGB image.
 
+**Two raw display modes.** The stretch above is the default (`display=auto`). Raw slices, MIPs and
+`volume.bin` also take `display=linear&vmin=…&vmax=…` (`RawDisplay`, `display_uint8` / `display_rgb`):
+
+```
+linear(data):  clip((data * scale - vmin) / (vmax - vmin), 0, 1) * 255     (no percentiles, no gamma)
+```
+
+`scale` (`raw_units(attrs, dtype)`) turns stored values into raw units, from the zarr root attrs: FlyLight
+uint8 zarrs (`bits: 8`, `raw_u8_shift: 4`) ×16, 16-bit (`raw << 4`) ×1/16, 12-bit and decoded h5j ×1, so
+`vmin`/`vmax` are 12-bit values; other data keeps its stored units. An h5j and the uint8 zarr made from it
+then show a voxel at the same grey, at most `15 / (vmax − vmin) · 255` apart (the 4 bits `>> 4` dropped).
+RGB (`channel=all`) is the first 3 channels whose `channel_kinds` entry is not `reference`. The raw MIP and
+the pooled 3D raw are cached without the window (`_raw_mip`, `_pooled_raw`), so moving the window only re-maps.
+
 ### 3.2 2D slices (`slice_to_png`)
 
 ```
@@ -416,6 +430,7 @@ Interactive GPU render:  raw (grayscale) + predicted instances (colored)
 | `server/services/zarr_reader.py` | Zarr slice / MIP / downsampled-volume extraction |
 | `server/services/biapy_loader.py` | predicted-instance volumes from BiaPy runs |
 | `server/services/fisbe_mip.py` | serve/crop pre-shipped FISBe MIP PNGs |
+| `server/services/h5j_source.py` | raw `.h5j` stacks: scan `downloads/`, decode all channels into a cache zarr on first open |
 | `client/src/api/client.ts` | URL builders + typed fetch (`fetchVolumeData`) |
 | `client/src/components/SliceImage.tsx` | blob-fetch a PNG into `<img>` + CSS filter |
 | `client/src/components/OrthoSliceViewer.tsx` | 2D slice/MIP tab with GT overlay |
@@ -425,6 +440,8 @@ Interactive GPU render:  raw (grayscale) + predicted instances (colored)
 | `client/src/utils/cameraSync.ts` | `CameraSync` — links multiple render windows' cameras (rotate/zoom/pan one → all follow) |
 | `client/src/components/VolumeControls.tsx` | 3D viewer display/overlay control panel (presentational) |
 | `client/src/components/RangeSlider.tsx` | reusable labelled range input |
+| `client/src/components/RawDisplayControl.tsx` | Auto / Linear (raw units) intensity mode and window, shared by both viewers |
+| `client/src/components/PairSwitch.tsx` | "Same image:" buttons between an h5j and its converted zarrs |
 | `client/src/utils/displayAdjust.ts` | brightness/contrast/gamma remap (JS + CSS) |
 | `client/src/App.tsx` | tabs, sample/prediction-set selection, layout |
 </content>

@@ -131,6 +131,28 @@ def _default_synth_preview_dir() -> Path:
 
 
 SYNTH_PREVIEW_DIR = _default_synth_preview_dir()
+
+# Raw FlyLight stacks (services/h5j_source.py): every ``H5J_ROOT/**/*.h5j`` (the flylight-mcfo download
+# cache, ``downloads/<release>/<line>/<stack>.h5j``) is listed as a sample of dataset ``h5j``, split
+# ``test``, named like its converted zarr. On first open a stack is decoded, all channels and 12-bit values
+# kept, into a cache zarr under H5J_CACHE_DIR ($SLURM_TMPDIR/h5j_cache under SLURM, else web/.h5j_cache);
+# only the H5J_CACHE_KEEP most recently opened stay on disk.
+H5J_DATASET = "h5j"
+H5J_ROOT = Path(os.environ.get("H5J_ROOT", _REPO_ROOT / "downloads")).resolve()
+
+
+def _default_h5j_cache_dir() -> Path:
+    raw = os.environ.get("H5J_CACHE_DIR", "").strip()
+    if raw:
+        return Path(raw).resolve()
+    slurm_tmp = os.environ.get("SLURM_TMPDIR", "").strip()
+    if slurm_tmp:
+        return Path(slurm_tmp).resolve() / "h5j_cache"
+    return _SERVER_DIR.parent / ".h5j_cache"
+
+
+H5J_CACHE_DIR = _default_h5j_cache_dir()
+H5J_CACHE_KEEP = max(1, int(os.environ.get("H5J_CACHE_KEEP", "12")))
 SYNTH_PREVIEW_KEEP = max(1, int(os.environ.get("SYNTH_PREVIEW_KEEP", "5")))
 # Presets saved from the Synthetic tab; `generate.py render --params-json <file>` reads them.
 SYNTH_PRESET_DIR = Path(

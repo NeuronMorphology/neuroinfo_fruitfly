@@ -133,7 +133,9 @@ See `web/README.md`. Two processes:
   full volumes to the browser). Run: `uvicorn main:app --reload --port 8000`. Configured via
   `DATASETS_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Datasets are discovered by
   scanning `datasets/{fisbe,synthetic,flylight}/<dataset>/{train,val,test}/*.zarr` (`services/sample_list.py`)
-  at start and on the sidebar **Refresh** button — no per-dataset registration in the web code. Zarr
+  at start and on the sidebar **Refresh** button — no per-dataset registration in the web code. The raw
+  FlyLight stacks `downloads/**/*.h5j` show as dataset `h5j` (all channels, 12-bit, decoded on first open by
+  `services/h5j_source.py`; needs PyAV in `webdev.ext3`), with a switch to their converted zarrs. Zarr
   access logic is in `web/server/services/zarr_reader.py`; BiaPy overlay loading in
   `services/biapy_loader.py`, which imports `ipynb/scripts/biapy.py` (owned by the web server, not the notebooks).
 - `web/client/` — Vite + React + TS. `npm install` then `npm run dev` (port 5173). The 3D viewer is

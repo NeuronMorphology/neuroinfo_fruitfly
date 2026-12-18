@@ -49,6 +49,30 @@ export function SampleBrowser({
     }
   }, [datasets, activeDataset]);
 
+  // Follow the selection into its dataset and split (e.g. the h5j <-> converted zarr switch above
+  // the viewers). Runs only when the selection changes, so browsing another dataset is not undone.
+  useEffect(() => {
+    if (!selected) return;
+    const entry = samples.find(
+      (s) => s.name === selected.name && s.dataset === selected.dataset,
+    );
+    if (!entry) return;
+    setActiveDataset(entry.dataset);
+    setActiveSplit(entry.split);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.dataset, selected?.name]);
+
+  // Picking a dataset shows a split that has samples (FlyLight sets and h5j only have test).
+  const changeDataset = (dataset: Dataset) => {
+    setActiveDataset(dataset);
+    const splits = SPLITS.filter((sp) =>
+      samples.some((s) => s.dataset === dataset && s.split === sp),
+    );
+    if (splits.length > 0 && !splits.includes(activeSplit)) {
+      setActiveSplit(splits[0]);
+    }
+  };
+
   // Dataset + split + search, before the prediction filter (its counts label the filter options).
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -97,7 +121,7 @@ export function SampleBrowser({
             <span className="sample-browser__dataset-label">Dataset</span>
             <select
               value={activeDataset}
-              onChange={(e) => setActiveDataset(e.target.value)}
+              onChange={(e) => changeDataset(e.target.value)}
             >
               {datasets.map((dataset) => (
                 <option key={dataset} value={dataset}>

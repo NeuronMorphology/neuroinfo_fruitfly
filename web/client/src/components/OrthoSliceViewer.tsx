@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AxisKind,
   ChannelParam,
   Dataset,
   mipUrl,
-  RAW_CHANNEL_CHOICES,
+  RawDisplay,
+  rawChannelChoices,
   SampleMeta,
   sliceUrl,
 } from "../api/client";
@@ -19,7 +20,12 @@ import {
   DISPLAY_MAX,
   DISPLAY_MIN,
 } from "../utils/displayAdjust";
-import { sampleAcquisitionLine } from "../utils/sampleInfo";
+import {
+  h5jValuesLine,
+  mapSliceIndex,
+  sampleAcquisitionLine,
+} from "../utils/sampleInfo";
+import { RawDisplayControl } from "./RawDisplayControl";
 import { SliceImage } from "./SliceImage";
 import "./OrthoSliceViewer.css";
 
@@ -29,6 +35,9 @@ interface OrthoSliceViewerProps {
   sampleName: string;
   dataset: Dataset;
   meta: SampleMeta;
+  /** Raw intensity mapping, shared with the 3D viewer (App state). */
+  rawDisplay: RawDisplay;
+  onRawDisplayChange: (value: RawDisplay) => void;
 }
 
 function axisSize(meta: SampleMeta, axis: AxisKind): number {
@@ -64,6 +73,8 @@ export function OrthoSliceViewer({
   sampleName,
   dataset,
   meta,
+  rawDisplay,
+  onRawDisplayChange,
 }: OrthoSliceViewerProps) {
   const [channel, setChannel] = useState<ChannelParam>("all");
   const [channelGains, setChannelGains] = useState<ChannelGains>(
@@ -101,22 +112,43 @@ export function OrthoSliceViewer({
     setIndex(Math.floor(nextMax / 2));
   };
 
+  // Meta of the previous sample, to tell a pair switch (same name, other dataset) from a new sample.
+  const prevMetaRef = useRef<SampleMeta | null>(null);
   useEffect(() => {
+    const prev = prevMetaRef.current;
+    prevMetaRef.current = meta;
+    if (prev != null && prev.name === meta.name && prev.dataset !== meta.dataset) {
+      // Same image in another dataset (h5j <-> converted zarr): keep view mode, axis, channel and display
+      // settings, and move to the same physical plane (grids differ for resampled sets such as r044).
+      setIndex((i) => mapSliceIndex(i, prev, meta, axis));
+      setChannel((c) =>
+        typeof c === "number" && c >= meta.raw.shape[0] ? "all" : c,
+      );
+      if (meta.gt_instances == null) setShowGt(false);
+      return;
+    }
     setIndex(Math.floor(maxIndex / 2));
     setChannelGains(DEFAULT_CHANNEL_GAINS);
     setBrightness(DEFAULT_BRIGHTNESS);
     setContrast(DEFAULT_CONTRAST);
     setShowGt(false);
+    // meta/axis/maxIndex are read for the new sample only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sampleName, dataset]);
 
   const gtChannelCount = meta.gt_instances?.shape[0] ?? 0;
 
-  const channelCount = meta.raw.shape[0];
+  const channelChoices = rawChannelChoices(meta);
 
   const rawImageUrl = useMemo(() => {
     if (channel === "off") return null;
     if (viewMode === "mip") {
-      return mipUrl(sampleName, { dataset, volume: "raw", channel });
+      return mipUrl(sampleName, {
+        dataset,
+        volume: "raw",
+        channel,
+        display: rawDisplay,
+      });
     }
     return sliceUrl(sampleName, {
       dataset,
@@ -124,8 +156,9 @@ export function OrthoSliceViewer({
       channel,
       axis,
       index: debouncedIndex,
+      display: rawDisplay,
     });
-  }, [sampleName, dataset, channel, axis, debouncedIndex, viewMode]);
+  }, [sampleName, dataset, channel, axis, debouncedIndex, viewMode, rawDisplay]);
 
   const gtImageUrl = useMemo(() => {
     if (!hasGt || !showGt) return null;
@@ -191,12 +224,7 @@ export function OrthoSliceViewer({
         <div className="ortho-viewer__group">
           <span className="ortho-viewer__label">Channel</span>
           <div className="ortho-viewer__btn-row">
-            {RAW_CHANNEL_CHOICES.filter(
-              (c) =>
-                c.id === "off" ||
-                c.id === "all" ||
-                (typeof c.id === "number" && c.id < channelCount),
-            ).map(({ id, label }) => (
+            {channelChoices.map(({ id, label }) => (
               <button
                 key={label}
                 type="button"
@@ -212,6 +240,13 @@ export function OrthoSliceViewer({
             ))}
           </div>
         </div>
+
+        <RawDisplayControl
+          value={rawDisplay}
+          onChange={onRawDisplayChange}
+          meta={meta}
+          classPrefix="ortho-viewer"
+        />
 
         {channel === "all" && (
           <>
@@ -425,6 +460,11 @@ export function OrthoSliceViewer({
           : " · no GT"}
       </p>
       <p className="ortho-viewer__meta">{sampleAcquisitionLine(meta)}</p>
+      {meta.h5j && (
+        <p className="ortho-viewer__meta">
+          {h5jValuesLine(meta)} · Source: {meta.h5j.source}
+        </p>
+      )}
     </div>
   );
 }

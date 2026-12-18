@@ -38,6 +38,50 @@ export interface SampleMeta {
   magnification?: string | null;
   /** Storage format of volumes/raw. */
   raw_format?: RawFormat | null;
+  /** "signal" / "reference" per raw channel (decoded h5j); null when the zarr does not say. */
+  channel_kinds?: string[] | null;
+  /** Stored raw -> raw units (12-bit for FlyLight), for the linear display window. */
+  raw_units?: RawUnits | null;
+  /** Source stack of an `h5j` sample (null for zarr datasets). */
+  h5j?: H5jInfo | null;
+  /** The same image in other datasets: an h5j and the zarrs converted from it. */
+  paired?: PairedSample[];
+}
+
+export interface RawUnits {
+  /** Factor from stored values to raw units (uint8 >> 4 zarrs: 16). */
+  scale: number;
+  /** "12-bit" for FlyLight data, "stored" when the zarr does not say. */
+  label: string;
+  /** Top of the raw units (4095 for 12-bit). */
+  max: number;
+}
+
+export interface H5jChannelStats {
+  min: number;
+  max: number;
+  p50: number;
+  p99: number;
+  "p99.9": number;
+}
+
+export interface H5jInfo {
+  /** Repo-relative path of the .h5j. */
+  source: string;
+  file_bytes: number;
+  /** Pixel format of each stored channel's H.265 stream, e.g. "gray12le". */
+  pix_fmt: string[];
+  bits: number | null;
+  channel_spec?: string | null;
+  source_channels?: string[];
+  channel_stats?: H5jChannelStats[];
+  decode_s?: number;
+}
+
+export interface PairedSample {
+  dataset: Dataset;
+  name: string;
+  split: Split;
 }
 
 export interface RawFormat {
@@ -190,6 +234,49 @@ export const RAW_CHANNEL_CHOICES: { id: ChannelParam; label: string }[] = [
   { id: 2, label: "B" },
   { id: "all", label: "All" },
 ];
+
+/**
+ * Raw channel buttons for a sample: Off, one per raw channel, All. Signal channels are R/G/B in order;
+ * a `reference` channel (h5j) is "Ref"; channels past the third signal one are "C<i>".
+ */
+export function rawChannelChoices(
+  meta: SampleMeta,
+): { id: ChannelParam; label: string }[] {
+  const n = meta.raw.shape[0] ?? 0;
+  const kinds = meta.channel_kinds;
+  const rgb = ["R", "G", "B"];
+  let signal = 0;
+  const channels: { id: ChannelParam; label: string }[] = [];
+  for (let i = 0; i < n; i++) {
+    if (kinds?.[i] === "reference") {
+      channels.push({ id: i, label: "Ref" });
+    } else {
+      channels.push({ id: i, label: signal < 3 ? rgb[signal] : `C${i}` });
+      signal += 1;
+    }
+  }
+  return [{ id: "off", label: "Off" }, ...channels, { id: "all", label: "All" }];
+}
+
+/**
+ * Raw intensity display. `auto`: per-image percentile stretch + gamma (server default). `linear`:
+ * `clip((v * raw_units.scale - vmin) / (vmax - vmin), 0, 1)` with vmin/vmax in raw units (12-bit for
+ * FlyLight), so an h5j and the uint8 zarr made from it show one voxel at the same brightness.
+ */
+export interface RawDisplay {
+  mode: "auto" | "linear";
+  vmin: number;
+  vmax: number;
+}
+
+export const AUTO_RAW_DISPLAY: RawDisplay = { mode: "auto", vmin: 0, vmax: 1023 };
+
+function setDisplayParams(params: URLSearchParams, display?: RawDisplay): void {
+  if (!display || display.mode !== "linear") return;
+  params.set("display", "linear");
+  params.set("vmin", String(display.vmin));
+  params.set("vmax", String(display.vmax));
+}
 
 const API_BASE = "/api";
 
@@ -363,6 +450,8 @@ export function sliceUrl(
     channel?: ChannelParam;
     axis?: AxisKind;
     index?: number;
+    /** Raw only; omitted or auto = server default stretch. */
+    display?: RawDisplay;
   },
 ): string {
   const params = new URLSearchParams();
@@ -371,17 +460,25 @@ export function sliceUrl(
   if (opts.channel !== undefined) params.set("channel", channelQuery(opts.channel));
   if (opts.axis) params.set("axis", opts.axis);
   if (opts.index !== undefined) params.set("index", String(opts.index));
+  setDisplayParams(params, opts.display);
   return `${API_BASE}/samples/${encodeURIComponent(name)}/slice.png?${params}`;
 }
 
 export function mipUrl(
   name: string,
-  opts: { dataset: Dataset; volume?: VolumeKind; channel?: ChannelParam },
+  opts: {
+    dataset: Dataset;
+    volume?: VolumeKind;
+    channel?: ChannelParam;
+    /** Raw only; omitted or auto = server default stretch. */
+    display?: RawDisplay;
+  },
 ): string {
   const params = new URLSearchParams();
   params.set("dataset", opts.dataset);
   if (opts.volume) params.set("volume", opts.volume);
   if (opts.channel !== undefined) params.set("channel", channelQuery(opts.channel));
+  setDisplayParams(params, opts.display);
   return `${API_BASE}/samples/${encodeURIComponent(name)}/mip.png?${params}`;
 }
 
@@ -455,6 +552,8 @@ export function volumeDataUrl(
     predictionSet?: string | null;
     /** Display-only: hide predicted instances smaller than this many voxels. */
     minSize?: number;
+    /** Raw only; omitted or auto = server default stretch. */
+    display?: RawDisplay;
   },
 ): string {
   const params = new URLSearchParams();
@@ -465,6 +564,9 @@ export function volumeDataUrl(
   if (opts.predictionSet) params.set("prediction_set", opts.predictionSet);
   if (opts.minSize !== undefined && opts.minSize > 0) {
     params.set("min_size", String(opts.minSize));
+  }
+  if (opts.volume === undefined || opts.volume === "raw") {
+    setDisplayParams(params, opts.display);
   }
   return `${API_BASE}/samples/${encodeURIComponent(name)}/volume.bin?${params}`;
 }
@@ -534,6 +636,7 @@ export function peekVolumeCache(
     maxSize?: number;
     predictionSet?: string | null;
     minSize?: number;
+    display?: RawDisplay;
   },
 ): VolumeData | undefined {
   return touchCacheEntry(volumeDataUrl(name, opts));
@@ -554,6 +657,7 @@ export async function fetchVolumeData(
     maxSize?: number;
     predictionSet?: string | null;
     minSize?: number;
+    display?: RawDisplay;
     signal?: AbortSignal;
   },
 ): Promise<VolumeData> {

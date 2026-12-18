@@ -15,14 +15,16 @@ import numpy as np
 import zarr
 from PIL import Image
 
+from services.h5j_source import h5j_info
 from services.volume_pipeline import (
+    AUTO_DISPLAY,
+    RawDisplay,
     VolumeBytesResult,
     compute_downsample_factor,
+    display_rgb,
+    display_uint8,
     encode_label_volume_rgb,
-    normalize_raw_volume,
-    normalize_rgb_stack,
-    to_display_rgb_from_channels,
-    to_display_uint8,
+    raw_units,
 )
 from services.zarr_store import open_array as open_cached_array
 
@@ -199,12 +201,55 @@ def _array_format(arr: zarr.Array, attrs: dict) -> dict:
     }
 
 
+def root_attrs(zarr_path: Path | str) -> dict:
+    """Root attributes of a sample zarr (empty when unreadable)."""
+    return _root_attrs(Path(zarr_path))
+
+
+def _channel_kinds(attrs: dict, n_channels: int) -> list[str] | None:
+    """``channel_kinds`` root attr (``signal`` / ``reference`` per raw channel; decoded h5j) if it fits."""
+    kinds = attrs.get("channel_kinds")
+    if isinstance(kinds, list) and len(kinds) == n_channels:
+        return [str(k) for k in kinds]
+    return None
+
+
+@lru_cache(maxsize=256)
+def _raw_layout(zarr_path: str) -> tuple[float, tuple[int, ...]]:
+    """(scale from stored raw to raw units, RGB channel indices) of a sample zarr.
+
+    RGB = the first 3 channels that are not ``reference`` (all FlyLight zarrs: channels 0-2).
+    """
+    attrs = _root_attrs(Path(zarr_path))
+    arr = open_cached_array(zarr_path, RAW_KEY)
+    n_ch = int(arr.shape[0])
+    kinds = _channel_kinds(attrs, n_ch)
+    if kinds is None:
+        rgb = tuple(range(min(n_ch, 3)))
+    else:
+        rgb = tuple(i for i, k in enumerate(kinds) if k != "reference")[:3]
+    return float(raw_units(attrs, arr.dtype)["scale"]), rgb
+
+
+def _as_selector(channels: Sequence[int]) -> slice | list[int]:
+    """Contiguous channel indices -> slice (plain chunk reads), else a list (orthogonal selection)."""
+    chans = list(channels)
+    if not chans:
+        raise ValueError("no channels selected")
+    if chans == list(range(chans[0], chans[0] + len(chans))):
+        return slice(chans[0], chans[0] + len(chans))
+    return chans
+
+
 def get_volume_meta(zarr_path: Path, dataset: str = "completely") -> dict:
     """Return shapes, dtypes, voxel size, magnification and raw storage format.
 
     ``gt_instances`` is ``None`` when the array is absent (e.g. himanshu raw-only).
     ``voxel_size_um`` is always ``[vx, vy, vz]`` in microns (X, Y, Z).
     ``magnification`` is None when neither the zarr nor the dataset says.
+    ``channel_kinds`` lists ``signal`` / ``reference`` per raw channel (decoded h5j; else None).
+    ``raw_units`` is ``{scale, label, max}`` for the linear display window (``volume_pipeline.raw_units``).
+    ``h5j`` describes the source stack of a decoded h5j sample (None otherwise).
     """
     raw = open_cached_array(zarr_path, RAW_KEY)
     vx, vy, vz = resolve_voxel_size_um(zarr_path, dataset)
@@ -218,6 +263,9 @@ def get_volume_meta(zarr_path: Path, dataset: str = "completely") -> dict:
         "voxel_size_um": [vx, vy, vz],
         "magnification": resolve_magnification(zarr_path, dataset, attrs),
         "raw_format": _array_format(raw, attrs),
+        "channel_kinds": _channel_kinds(attrs, int(raw.shape[0])),
+        "raw_units": raw_units(attrs, raw.dtype),
+        "h5j": h5j_info(attrs),
     }
     try:
         gt = open_cached_array(zarr_path, GT_KEY)
@@ -228,16 +276,6 @@ def get_volume_meta(zarr_path: Path, dataset: str = "completely") -> dict:
     except Exception:
         pass
     return meta
-
-
-def _normalize_raw_slice(slice_2d: np.ndarray) -> np.ndarray:
-    """Contrast-enhanced 2D slice to uint8."""
-    return to_display_uint8(slice_2d)
-
-
-def _normalize_rgb_slab(slab_cyx: np.ndarray) -> np.ndarray:
-    """Enhance a C,Y,X slab to Y,X,3 uint8 with shared contrast."""
-    return to_display_rgb_from_channels(slab_cyx)
 
 
 def _gt_slice_to_rgb(slice_2d: np.ndarray) -> np.ndarray:
@@ -286,26 +324,22 @@ def _extract_slice(
     return slice_2d
 
 
-def _extract_slice_rgb(
+def _extract_slab(
     arr: zarr.Array,
+    channels: Sequence[int],
     axis: AxisKind,
     index: int,
 ) -> np.ndarray:
-    """Extract an RGB slice (Y,X,3) from the first three CZYX channels."""
-    c, z, y, x = arr.shape
-    n_ch = min(c, 3)
-    axis_sizes = {"z": z, "y": y, "x": x}
-    size = axis_sizes[axis]
+    """(C, ...) 2D planes of ``channels`` at ``index`` along ``axis`` from a CZYX array."""
+    _, z, y, x = arr.shape
+    size = {"z": z, "y": y, "x": x}[axis]
     index = max(0, min(index, size - 1))
-
+    sel = _as_selector(channels)
     if axis == "z":
-        slab = np.array(arr[:n_ch, index, :, :])
-    elif axis == "y":
-        slab = np.array(arr[:n_ch, :, index, :])
-    else:
-        slab = np.array(arr[:n_ch, :, :, index])
-
-    return _normalize_rgb_slab(slab)
+        return np.array(arr[sel, index, :, :])
+    if axis == "y":
+        return np.array(arr[sel, :, index, :])
+    return np.array(arr[sel, :, :, index])
 
 
 # Z-planes read per block when max-projecting. Full FISBe channels are ~GB, so
@@ -350,24 +384,13 @@ def _max_project_channel(arr: zarr.Array, channel: int) -> np.ndarray:
     return _max_project_channels(arr, channel)
 
 
-def _extract_mip_rgb(arr: zarr.Array) -> np.ndarray:
-    """Maximum-intensity projection of RGB channels along Z."""
-    n_ch = min(arr.shape[0], 3)
-    mips = _max_project_channels(arr, slice(0, n_ch))
-    return _normalize_rgb_slab(mips)
-
-
-def _extract_mip(
-    arr: zarr.Array,
-    volume: VolumeKind,
-    channel: int,
-) -> np.ndarray:
-    """Maximum-intensity projection along Z for a single channel."""
-    c = arr.shape[0]
-    if channel < 0 or channel >= c:
-        raise ValueError(f"channel must be 0..{c - 1}, got {channel}")
-
-    return _max_project_channel(arr, channel)
+@lru_cache(maxsize=8)
+def _raw_mip(zarr_path: str, channels: tuple[int, ...]) -> np.ndarray:
+    """(C, Y, X) Z-MIP of raw ``channels`` in stored values; cached so a display change only re-maps."""
+    arr = _open_array(Path(zarr_path), "raw")
+    mips = _max_project_channels(arr, _as_selector(channels))
+    mips.setflags(write=False)
+    return mips
 
 
 @lru_cache(maxsize=512)
@@ -377,20 +400,23 @@ def slice_to_png(
     channel: str,
     axis: AxisKind,
     index: int,
+    display: RawDisplay = AUTO_DISPLAY,
 ) -> bytes:
-    zarr_path = Path(zarr_path)
-    arr = _open_array(zarr_path, volume)
+    """PNG of one plane. ``display`` (auto stretch / linear window in raw units) applies to raw only."""
+    arr = _open_array(Path(zarr_path), volume)
 
     if channel == "all":
         if volume != "raw":
             raise ValueError("channel=all is only supported for raw volumes")
-        rgb = _extract_slice_rgb(arr, axis, index)
-        img = Image.fromarray(rgb, mode="RGB")
+        scale, rgb_channels = _raw_layout(zarr_path)
+        slab = _extract_slab(arr, rgb_channels, axis, index)
+        img = Image.fromarray(display_rgb(slab, display, scale), mode="RGB")
     else:
         ch = int(channel)
         slice_2d = _extract_slice(arr, volume, ch, axis, index)
         if volume == "raw":
-            gray = _normalize_raw_slice(slice_2d)
+            scale, _ = _raw_layout(zarr_path)
+            gray = display_uint8(slice_2d, display, scale)
             img = Image.fromarray(gray, mode="L")
         else:
             rgb = _gt_slice_to_rgb(slice_2d)
@@ -428,13 +454,15 @@ def mip_to_png(
     zarr_path: str,
     volume: VolumeKind,
     channel: str,
+    display: RawDisplay = AUTO_DISPLAY,
 ) -> bytes:
-    zarr_path = Path(zarr_path)
-    arr = _open_array(zarr_path, volume)
+    """PNG of the Z-MIP. ``display`` (auto stretch / linear window in raw units) applies to raw only."""
+    arr = _open_array(Path(zarr_path), volume)
 
     if channel == "all":
         if volume == "raw":
-            rgb = _extract_mip_rgb(arr)
+            scale, rgb_channels = _raw_layout(zarr_path)
+            rgb = display_rgb(_raw_mip(zarr_path, rgb_channels), display, scale)
         elif volume == "gt":
             # Merge every instance channel into one colored MIP (see helper).
             rgb = _merged_gt_mip_rgb(arr)
@@ -443,12 +471,13 @@ def mip_to_png(
         img = Image.fromarray(rgb, mode="RGB")
     else:
         ch = int(channel)
-        mip = _extract_mip(arr, volume, ch)
+        _validate_channel(arr, ch)
         if volume == "raw":
-            gray = _normalize_raw_slice(mip)
+            scale, _ = _raw_layout(zarr_path)
+            gray = display_uint8(_raw_mip(zarr_path, (ch,))[0], display, scale)
             img = Image.fromarray(gray, mode="L")
         else:
-            rgb = _gt_slice_to_rgb(mip)
+            rgb = _gt_slice_to_rgb(_max_project_channel(arr, ch))
             img = Image.fromarray(rgb, mode="RGB")
 
     buf = io.BytesIO()
@@ -587,15 +616,37 @@ def _validate_channel(arr: zarr.Array, channel: int) -> None:
         raise ValueError(f"channel must be 0..{c - 1}, got {channel}")
 
 
+@lru_cache(maxsize=2)
+def _pooled_raw(
+    zarr_path: str, channels: tuple[int, ...], max_size: int
+) -> tuple[np.ndarray, tuple[int, int, int], int]:
+    """Max-pooled raw ``channels`` (C, nz, ny, nx) in stored values, original ZYX shape and factor.
+
+    Cached without the display window so moving the window only re-maps. Integer data is kept in its
+    own dtype (max-pool values are exact) to halve the cached memory against float32.
+    """
+    arr = _open_array(Path(zarr_path), "raw")
+    original_shape = tuple(int(s) for s in arr.shape[1:])
+    factor = compute_downsample_factor(original_shape, max_size)
+    pooled = downsample_max_pool_czyx(arr, _as_selector(channels), factor)
+    if np.dtype(arr.dtype).kind in "ui":
+        pooled = pooled.astype(arr.dtype)
+    pooled.setflags(write=False)
+    return pooled, original_shape, factor
+
+
 @lru_cache(maxsize=16)
 def volume_to_bytes(
     zarr_path: str,
     volume: VolumeKind,
     channel: str,
     max_size: int,
+    display: RawDisplay = AUTO_DISPLAY,
 ) -> VolumeBytesResult:
-    """Downsample a volume and return uint8 bytes for 3D rendering."""
-    zarr_path = Path(zarr_path)
+    """Downsample a volume and return uint8 bytes for 3D rendering.
+
+    ``display`` (auto stretch / linear window in raw units) applies to raw only.
+    """
     if volume == "predicted":
         raise ValueError("predicted volume is loaded via biapy_loader, not zarr")
 
@@ -603,18 +654,24 @@ def volume_to_bytes(
         # The ground-truth segmentation spans all channels (one neuron per
         # channel); merge them into a single colored instance volume regardless
         # of the requested channel.
-        return _gt_volume_to_bytes(zarr_path, max_size)
+        return _gt_volume_to_bytes(Path(zarr_path), max_size)
 
+    scale, rgb_channels = _raw_layout(zarr_path)
     if channel == "all":
-        return _volume_rgb_to_bytes(zarr_path, volume, max_size)
+        pooled, original_shape, factor = _pooled_raw(zarr_path, rgb_channels, max_size)
+        rgb = display_rgb(pooled, display, scale)
+        return VolumeBytesResult(
+            data=rgb.tobytes(),
+            shape=tuple(int(s) for s in rgb.shape[:3]),
+            original_shape=original_shape,
+            downsample_factor=factor,
+            components=3,
+        )
 
     ch = int(channel)
-    arr = _open_array(zarr_path, volume)
-    _validate_channel(arr, ch)
-    original_shape = tuple(int(s) for s in arr.shape[1:])
-    factor = compute_downsample_factor(original_shape, max_size)
-    downsampled = downsample_max_pool_czyx(arr, [ch], factor)[0]
-    normalized = normalize_raw_volume(downsampled)
+    _validate_channel(_open_array(Path(zarr_path), volume), ch)
+    pooled, original_shape, factor = _pooled_raw(zarr_path, (ch,), max_size)
+    normalized = display_uint8(pooled[0], display, scale)
 
     return VolumeBytesResult(
         data=normalized.tobytes(),
@@ -648,30 +705,6 @@ def _gt_volume_to_bytes(zarr_path: Path, max_size: int) -> VolumeBytesResult:
         combined = np.where(labelled & (encoded > combined), encoded, combined)
 
     rgb = encode_label_volume_rgb(combined)
-    return VolumeBytesResult(
-        data=rgb.tobytes(),
-        shape=tuple(int(s) for s in rgb.shape[:3]),
-        original_shape=original_shape,
-        downsample_factor=factor,
-        components=3,
-    )
-
-
-def _volume_rgb_to_bytes(
-    zarr_path: Path,
-    volume: VolumeKind,
-    max_size: int,
-) -> VolumeBytesResult:
-    if volume != "raw":
-        raise ValueError("channel=all is only supported for raw volumes")
-
-    arr = _open_array(zarr_path, volume)
-    n_ch = min(arr.shape[0], 3)
-    original_shape = tuple(int(s) for s in arr.shape[1:])
-    factor = compute_downsample_factor(original_shape, max_size)
-    stacked = downsample_max_pool_czyx(arr, slice(0, n_ch), factor)
-    rgb = normalize_rgb_stack(stacked)
-
     return VolumeBytesResult(
         data=rgb.tobytes(),
         shape=tuple(int(s) for s in rgb.shape[:3]),

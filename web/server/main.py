@@ -12,8 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
-from config import CORS_ORIGINS, FISBE_ROOT
-from services import biapy_loader, nnunet_loader, ppp_loader, synth_preview
+from config import CORS_ORIGINS, FISBE_ROOT, H5J_DATASET
+from services import biapy_loader, h5j_source, nnunet_loader, ppp_loader, synth_preview
 from services.local_stage import ensure_local
 from services.predictions import (
     get_predicted_instances_meta,
@@ -29,16 +29,20 @@ from services.sample_list import (
     SampleEntry,
     find_sample,
     get_samples,
+    h5j_source_path,
     namespaced_stem,
+    paired_samples,
     refresh_samples,
     sample_zarr_path,
 )
+from services.volume_pipeline import AUTO_DISPLAY, DisplayMode, RawDisplay
 from services.zarr_reader import (
     AxisKind,
     VolumeKind,
     get_volume_meta,
     mip_to_png,
     resolve_voxel_size_um,
+    root_attrs,
     slice_to_png,
     volume_to_bytes,
 )
@@ -134,6 +138,35 @@ def _require_sample(name: str, dataset: str) -> SampleEntry:
     return entry
 
 
+def _readable_zarr(entry: SampleEntry, *, stage: bool) -> Path:
+    """The zarr to read for ``entry``; 404 when missing.
+
+    ``h5j`` samples: decode the stack into its cache zarr on first open (blocks ~5-20 s; already on local
+    disk, so never staged). Other samples: the dataset zarr, copied onto $SLURM_TMPDIR on first open when
+    ``stage`` and WEB_STAGE_DIR is set.
+    """
+    if entry.dataset == H5J_DATASET:
+        src = h5j_source_path(entry.name)
+        if src is None or not src.is_file():
+            raise HTTPException(status_code=404, detail=f"h5j not found: {entry.name}")
+        try:
+            return h5j_source.ensure_decoded(src)
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"cannot decode h5j ({exc}); install PyAV in the webdev overlay: "
+                "PKGS=av sbatch sbatch/env/webdev_env_pip_sbatch.sh",
+            ) from exc
+    zarr_path = sample_zarr_path(entry)
+    if not zarr_path.is_dir():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Zarr data not found on disk: {zarr_path}",
+        )
+    # Copy-on-first-open onto $SLURM_TMPDIR when WEB_STAGE_DIR is configured.
+    return ensure_local(zarr_path) if stage else zarr_path
+
+
 @app.get("/api/samples/{name}/meta")
 def sample_meta(
     name: str,
@@ -141,16 +174,12 @@ def sample_meta(
     prediction_set: str | None = Query(None),
 ):
     entry = _require_sample(name, dataset)
-    zarr_path = sample_zarr_path(entry)
-    if not zarr_path.is_dir():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Zarr data not found on disk: {zarr_path}",
-        )
+    zarr_path = _readable_zarr(entry, stage=False)
 
     meta = get_volume_meta(zarr_path, dataset=entry.dataset)
     pred_stem = namespaced_stem(entry)
     predicted = get_predicted_instances_meta(pred_stem, prediction_set)
+    paired = paired_samples(entry, root_attrs(zarr_path).get("source_s3_key"))
     return {
         "name": name,
         "split": entry.split,
@@ -158,6 +187,8 @@ def sample_meta(
         "zarr_path": str(zarr_path),
         "prediction_set": prediction_set,
         "predicted_instances": predicted,
+        # The same image in other datasets (an h5j and the zarrs converted from it).
+        "paired": [{"dataset": e.dataset, "name": e.name, "split": e.split} for e in paired],
         **meta,
     }
 
@@ -212,14 +243,16 @@ async def instance_size_histograms(
 
 def _resolve_zarr_or_404(name: str, dataset: str) -> tuple[SampleEntry, Path]:
     entry = _require_sample(name, dataset)
-    zarr_path = sample_zarr_path(entry)
-    if not zarr_path.is_dir():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Zarr data not found on disk: {zarr_path}",
-        )
-    # Copy-on-first-open onto $SLURM_TMPDIR when WEB_STAGE_DIR is configured.
-    return entry, ensure_local(zarr_path)
+    return entry, _readable_zarr(entry, stage=True)
+
+
+def _raw_display(display: DisplayMode, vmin: float, vmax: float) -> RawDisplay:
+    """Display spec from the query; ``auto`` ignores the window so it shares one cache entry."""
+    if display == "auto":
+        return AUTO_DISPLAY
+    if not vmax > vmin:
+        raise HTTPException(status_code=400, detail=f"vmax must be > vmin, got {vmin}..{vmax}")
+    return RawDisplay("linear", float(vmin), float(vmax))
 
 
 def _validate_channel_param(channel: str) -> str:
@@ -238,7 +271,11 @@ def sample_slice(
     channel: str = Query("0"),
     axis: AxisKind = Query("z"),
     index: int = Query(0, ge=0),
+    display: DisplayMode = Query("auto"),
+    vmin: float = Query(0.0),
+    vmax: float = Query(4095.0),
 ):
+    raw_display = _raw_display(display, vmin, vmax)
     _, zarr_path = _resolve_zarr_or_404(name, dataset)
     try:
         png = slice_to_png(
@@ -247,6 +284,7 @@ def sample_slice(
             channel=_validate_channel_param(channel),
             axis=axis,
             index=index,
+            display=raw_display if volume == "raw" else AUTO_DISPLAY,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -260,13 +298,18 @@ def sample_mip(
     dataset: str = Query(...),
     volume: VolumeKind = Query("raw"),
     channel: str = Query("0"),
+    display: DisplayMode = Query("auto"),
+    vmin: float = Query(0.0),
+    vmax: float = Query(4095.0),
 ):
+    raw_display = _raw_display(display, vmin, vmax)
     _, zarr_path = _resolve_zarr_or_404(name, dataset)
     try:
         png = mip_to_png(
             str(zarr_path),
             volume=volume,
             channel=_validate_channel_param(channel),
+            display=raw_display if volume == "raw" else AUTO_DISPLAY,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -299,8 +342,12 @@ async def sample_volume(
     max_size: int = Query(256, ge=64, le=1500),
     prediction_set: str | None = Query(None),
     min_size: int = Query(0, ge=0, le=3000),
+    display: DisplayMode = Query("auto"),
+    vmin: float = Query(0.0),
+    vmax: float = Query(4095.0),
 ):
     channel_param = channel
+    raw_display = _raw_display(display, vmin, vmax)
     entry = _require_sample(name, dataset)
     pred_stem = namespaced_stem(entry)
     try:
@@ -323,7 +370,8 @@ async def sample_volume(
             )
         else:
             channel_param = _validate_channel_param(channel)
-            # First open may copytree the sample onto $SLURM_TMPDIR; keep that
+            # First open may copytree the sample onto $SLURM_TMPDIR (or decode an
+            # h5j into its cache zarr); keep that
             # off the event loop so other requests are not stalled.
             _, zarr_path = await asyncio.to_thread(
                 _resolve_zarr_or_404, name, dataset
@@ -337,6 +385,7 @@ async def sample_volume(
                 volume,
                 channel_param,
                 max_size,
+                raw_display if volume == "raw" else AUTO_DISPLAY,
             )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

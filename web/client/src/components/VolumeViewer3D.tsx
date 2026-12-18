@@ -7,8 +7,11 @@ import {
   FisbeMipHalf,
   fisbeMipUrl,
   peekVolumeCache,
+  RawDisplay,
+  rawChannelChoices,
   SampleMeta,
 } from "../api/client";
+import { RawDisplayControl } from "./RawDisplayControl";
 import { SliceImage } from "./SliceImage";
 import { VolumeControls } from "./VolumeControls";
 import { Volume3DView } from "./Volume3DView";
@@ -28,7 +31,7 @@ import {
   VolumeLayerController,
   VolumeMode,
 } from "../utils/vtkVolumeScene";
-import { sampleAcquisitionLine } from "../utils/sampleInfo";
+import { h5jValuesLine, sampleAcquisitionLine } from "../utils/sampleInfo";
 import "./VolumeViewer3D.css";
 
 const ROTATE_STEP = 5;
@@ -46,6 +49,9 @@ interface VolumeViewer3DProps {
   predictedLabel?: string;
   /** Enable small-body filter for instance prediction sets (not numinst). */
   bodyFilterEnabled?: boolean;
+  /** Raw intensity mapping, shared with the slice viewer (App state). */
+  rawDisplay: RawDisplay;
+  onRawDisplayChange: (value: RawDisplay) => void;
 }
 
 type VtkContext = {
@@ -62,14 +68,21 @@ export function VolumeViewer3D({
   predictionSet,
   predictedLabel = "Predicted instances",
   bodyFilterEnabled = false,
+  rawDisplay,
+  onRawDisplayChange,
 }: VolumeViewer3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const vtkRef = useRef<VtkContext | null>(null);
   const vtkGenerationRef = useRef(0);
   // The `${sample}:${maxSize}` the camera was last fit to. Channel/overlay
   // toggles keep the same key, so we render without a camera reset and the
-  // user's rotation survives; a new sample or resolution refits.
+  // user's rotation survives; a new sample or resolution refits. The key holds
+  // the name only: an h5j and its converted zarrs (same name, same µm extent)
+  // keep the camera when switching between them.
   const fittedKeyRef = useRef<string | null>(null);
+  // Meta of the previous sample, to tell a pair switch (same name, other
+  // dataset) from a new sample.
+  const prevMetaRef = useRef<SampleMeta | null>(null);
   // One camera-link group shared by the main render and the two sub-views.
   const cameraSyncRef = useRef<CameraSync>();
   if (!cameraSyncRef.current) cameraSyncRef.current = new CameraSync("main");
@@ -101,6 +114,7 @@ export function VolumeViewer3D({
   const hasPredicted = meta.predicted_instances != null;
   const hasGt = meta.gt_instances != null;
   const channelCount = meta.raw.shape[0];
+  const channelChoices = rawChannelChoices(meta);
   const rawMode: VolumeMode = channel === "all" ? "rgb" : "raw";
   const showRaw = channel !== "off";
 
@@ -178,24 +192,38 @@ export function VolumeViewer3D({
   }, [cameraSync, linkViews]);
 
   useEffect(() => {
-    setChannel("all");
-    setChannelGains(DEFAULT_CHANNEL_GAINS);
-    setBrightness(DEFAULT_BRIGHTNESS);
-    setContrast(DEFAULT_CONTRAST);
-    setMaxSize(DEFAULT_VOLUME_MAX_SIZE);
-    setShowPredicted(hasPredicted);
-    setShowGt(false);
-    setPredictedOpacity(100);
-    setGtOpacity(100);
+    const prev = prevMetaRef.current;
+    prevMetaRef.current = meta;
+    const pairSwitch =
+      prev != null && prev.name === meta.name && prev.dataset !== meta.dataset;
+    if (pairSwitch) {
+      // Same image in another dataset (h5j <-> converted zarr): keep channel,
+      // display settings, resolution and camera; drop a channel it lacks (Ref).
+      setChannel((c) => (typeof c === "number" && c >= channelCount ? "all" : c));
+      setShowPredicted(hasPredicted);
+      if (!hasGt) setShowGt(false);
+    } else {
+      setChannel("all");
+      setChannelGains(DEFAULT_CHANNEL_GAINS);
+      setBrightness(DEFAULT_BRIGHTNESS);
+      setContrast(DEFAULT_CONTRAST);
+      setMaxSize(DEFAULT_VOLUME_MAX_SIZE);
+      setShowPredicted(hasPredicted);
+      setShowGt(false);
+      setPredictedOpacity(100);
+      setGtOpacity(100);
+      fittedKeyRef.current = null;
+    }
     setVolumeInfo(null);
     setError(null);
-    fittedKeyRef.current = null;
     const vtk = vtkRef.current;
     if (vtk) {
       vtk.raw.source = null;
       vtk.predicted.source = null;
       vtk.gt.source = null;
     }
+    // meta/channelCount/hasGt are read for the new sample only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sampleName, dataset, hasPredicted]);
 
   useEffect(() => {
@@ -231,7 +259,7 @@ export function VolumeViewer3D({
 
     // Fit the camera only when the sample or resolution changes; a plain
     // channel/overlay toggle re-renders in place so the viewpoint is kept.
-    const fitKey = `${dataset}/${sampleName}:${debouncedMaxSize}`;
+    const fitKey = `${sampleName}:${debouncedMaxSize}`;
     const shouldFit = fittedKeyRef.current !== fitKey;
 
     // If everything the current view needs is already cached, we can apply it
@@ -244,6 +272,7 @@ export function VolumeViewer3D({
         volume: "raw",
         channel,
         maxSize: debouncedMaxSize,
+        display: rawDisplay,
       }) !== undefined;
     const predictedCached =
       !(hasPredicted && showPredicted) ||
@@ -324,6 +353,7 @@ export function VolumeViewer3D({
               volume: "raw",
               channel,
               maxSize: debouncedMaxSize,
+              display: rawDisplay,
               signal: controller.signal,
             })
           : null;
@@ -412,6 +442,7 @@ export function VolumeViewer3D({
     sampleName,
     dataset,
     channel,
+    rawDisplay,
     rawMode,
     showRaw,
     hasPredicted,
@@ -439,7 +470,15 @@ export function VolumeViewer3D({
       <VolumeControls
         channel={channel}
         onChannelChange={setChannel}
-        channelCount={channelCount}
+        channelChoices={channelChoices}
+        rawDisplayControl={
+          <RawDisplayControl
+            value={rawDisplay}
+            onChange={onRawDisplayChange}
+            meta={meta}
+            classPrefix="volume-viewer-3d"
+          />
+        }
         channelGains={channelGains}
         onChannelGainsChange={setChannelGains}
         brightness={brightness}
@@ -521,6 +560,7 @@ export function VolumeViewer3D({
               brightness={brightness}
               contrast={contrast}
               channelGains={channelGains}
+              display={rawDisplay}
               cameraSync={cameraSync}
               syncId="sub-raw"
             />
@@ -599,6 +639,11 @@ export function VolumeViewer3D({
       {volumeInfo && (
         <p className="volume-viewer-3d__footer">
           {sampleAcquisitionLine(meta)}
+        </p>
+      )}
+      {volumeInfo && meta.h5j && (
+        <p className="volume-viewer-3d__footer">
+          {h5jValuesLine(meta)} · Source: {meta.h5j.source}
         </p>
       )}
     </div>

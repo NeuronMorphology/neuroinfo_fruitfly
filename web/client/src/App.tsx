@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import {
+  AUTO_RAW_DISPLAY,
   checkHealth,
   listPredictionSets,
   listSamples,
   PredictionSet,
+  RawDisplay,
   refreshSamples,
   SampleInfo,
+  SampleMeta,
   SampleRef,
 } from "./api/client";
 import { AggregateHeatmap } from "./components/AggregateHeatmap";
 import { Layout } from "./components/Layout";
 import { MetricsPanel } from "./components/MetricsPanel";
 import { OrthoSliceViewer } from "./components/OrthoSliceViewer";
+import { PairSwitch } from "./components/PairSwitch";
 import { PredictionSetPicker } from "./components/PredictionSetPicker";
 import { SampleBrowser } from "./components/SampleBrowser";
 import { SizeHistograms } from "./components/SizeHistograms";
@@ -44,6 +48,12 @@ function App() {
   const [fisbeRootExists, setFisbeRootExists] = useState(false);
   const [predictionSets, setPredictionSets] = useState<PredictionSet[]>([]);
   const [predictionSet, setPredictionSet] = useState<string | null>(null);
+  // Raw intensity mapping (auto stretch / linear window in raw units), shared by the
+  // slice and 3D viewers and kept across samples so an h5j and its zarr compare alike.
+  const [rawDisplay, setRawDisplay] = useState<RawDisplay>(AUTO_RAW_DISPLAY);
+  // Last meta the viewers showed. While the same image loads from another dataset
+  // (h5j <-> converted zarr) the viewers stay mounted on it, so they keep their state.
+  const [shownMeta, setShownMeta] = useState<SampleMeta | null>(null);
 
   const { meta, loading: metaLoading, error: metaError } = useSampleMeta(
     selected,
@@ -142,6 +152,23 @@ function App() {
     meta != null &&
     meta.name === selected.name &&
     meta.dataset === selected.dataset;
+
+  useEffect(() => {
+    if (metaMatches && meta) setShownMeta(meta);
+  }, [metaMatches, meta]);
+
+  const pairPending =
+    !metaMatches &&
+    !metaError &&
+    selected != null &&
+    shownMeta != null &&
+    shownMeta.name === selected.name &&
+    shownMeta.dataset !== selected.dataset;
+  const viewMeta: SampleMeta | null = metaMatches
+    ? meta
+    : pairPending
+      ? shownMeta
+      : null;
 
   const header = (
     <div className="app-header">
@@ -271,26 +298,36 @@ function App() {
           )}
 
           {selected && metaLoading && (
-            <p className="app-main__placeholder">Loading volume metadata…</p>
+            <p className="app-main__placeholder">
+              {selected.dataset === "h5j"
+                ? "Loading volume metadata… (an h5j is decoded on first open, about 5–20 s)"
+                : "Loading volume metadata…"}
+            </p>
           )}
 
           {selected && metaError && (
             <p className="app-main__error">{metaError}</p>
           )}
 
-          {selected && metaMatches && activeTab === "slices" && meta && (
+          {viewMeta && <PairSwitch meta={viewMeta} onSelect={setSelected} />}
+
+          {viewMeta && activeTab === "slices" && (
             <OrthoSliceViewer
-              sampleName={selected.name}
-              dataset={selected.dataset}
-              meta={meta}
+              sampleName={viewMeta.name}
+              dataset={viewMeta.dataset}
+              meta={viewMeta}
+              rawDisplay={rawDisplay}
+              onRawDisplayChange={setRawDisplay}
             />
           )}
 
-          {selected && metaMatches && activeTab === "3d" && meta && (
+          {viewMeta && activeTab === "3d" && (
             <VolumeViewer3D
-              sampleName={selected.name}
-              dataset={selected.dataset}
-              meta={meta}
+              sampleName={viewMeta.name}
+              dataset={viewMeta.dataset}
+              meta={viewMeta}
+              rawDisplay={rawDisplay}
+              onRawDisplayChange={setRawDisplay}
               predictionSet={predictionSet}
               predictedLabel={
                 (() => {

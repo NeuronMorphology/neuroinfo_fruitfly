@@ -1,8 +1,5 @@
-import {
-  ChannelParam,
-  RAW_CHANNEL_CHOICES,
-  VOLUME_MAX_SIZE_OPTIONS,
-} from "../api/client";
+import type { ReactNode } from "react";
+import { ChannelParam, VOLUME_MAX_SIZE_OPTIONS } from "../api/client";
 import {
   CHANNEL_GAIN_MAX,
   CHANNEL_GAIN_MIN,
@@ -16,7 +13,10 @@ import "./VolumeViewer3D.css";
 interface VolumeControlsProps {
   channel: ChannelParam;
   onChannelChange: (channel: ChannelParam) => void;
-  channelCount: number;
+  /** Raw channel buttons (`rawChannelChoices(meta)`: Off, R/G/B, Ref, All). */
+  channelChoices: { id: ChannelParam; label: string }[];
+  /** Intensity mode / window control, shown under the channel buttons. */
+  rawDisplayControl?: ReactNode;
   channelGains: ChannelGains;
   onChannelGainsChange: (gains: ChannelGains) => void;
   brightness: number;
@@ -47,7 +47,8 @@ interface VolumeControlsProps {
 export function VolumeControls({
   channel,
   onChannelChange,
-  channelCount,
+  channelChoices,
+  rawDisplayControl,
   channelGains,
   onChannelGainsChange,
   brightness,
@@ -81,12 +82,7 @@ export function VolumeControls({
       <div className="volume-viewer-3d__group">
         <span className="volume-viewer-3d__label">Channel</span>
         <div className="volume-viewer-3d__btn-row">
-          {RAW_CHANNEL_CHOICES.filter(
-            (c) =>
-              c.id === "off" ||
-              c.id === "all" ||
-              (typeof c.id === "number" && c.id < channelCount),
-          ).map(({ id, label }) => (
+          {channelChoices.map(({ id, label }) => (
             <button
               key={label}
               type="button"
@@ -102,6 +98,8 @@ export function VolumeControls({
           ))}
         </div>
       </div>
+
+      {rawDisplayControl}
 
       {channel === "all" && (
         <>

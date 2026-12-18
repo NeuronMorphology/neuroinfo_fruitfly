@@ -4,6 +4,8 @@ import {
   getSynthJob,
   getSynthPreset,
   getSynthSchema,
+  AUTO_RAW_DISPLAY,
+  RawDisplay,
   saveSynthPreset,
   SampleRef,
   startSynthPreview,
@@ -73,6 +75,7 @@ export function SyntheticGenerator({ selected, active }: SyntheticGeneratorProps
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [view, setView] = useState<"3d" | "slices">("3d");
+  const [rawDisplay, setRawDisplay] = useState<RawDisplay>(AUTO_RAW_DISPLAY);
   const [saveName, setSaveName] = useState("");
   const [saveNote, setSaveNote] = useState("");
   const [saveConflict, setSaveConflict] = useState(false);
@@ -567,12 +570,16 @@ export function SyntheticGenerator({ selected, active }: SyntheticGeneratorProps
                   dataset={SYNTH_PREVIEW_DATASET}
                   meta={meta}
                   predictionSet={null}
+                  rawDisplay={rawDisplay}
+                  onRawDisplayChange={setRawDisplay}
                 />
               ) : (
                 <OrthoSliceViewer
                   sampleName={currentId}
                   dataset={SYNTH_PREVIEW_DATASET}
                   meta={meta}
+                  rawDisplay={rawDisplay}
+                  onRawDisplayChange={setRawDisplay}
                 />
               )
             )}

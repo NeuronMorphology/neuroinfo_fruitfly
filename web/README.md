@@ -14,13 +14,14 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
 ## Prerequisites
 
 - Node.js 18+ (on Greene this is the `nvm` install at `/scratch/wmz2007/nvm`, loaded by the web SLURM scripts)
-- Python 3.10+ (on Greene this is the base conda env inside the `webdev.ext3` overlay). PatchPerPix **instances** overlays also need `h5py` in that env.
+- Python 3.10+ (on Greene this is the base conda env inside the `webdev.ext3` overlay). PatchPerPix **instances** overlays also need `h5py` in that env, and raw `.h5j` stacks need `h5py` + PyAV (`av`; install with `PKGS=av sbatch sbatch/env/webdev_env_pip_sbatch.sh`, no web job running).
 - Data under `datasets/<category>/<dataset>/` (`fisbe/completely`, `fisbe/partly`, `flylight/himanshu_20x`,
   `synthetic/simple_v2`, … — see [`datasets/README.md`](../datasets/README.md)). **Datasets are discovered, not
   registered:** every `datasets/{fisbe,synthetic,flylight}/<dataset>/` holding `{train,val,test}/<name>.zarr`
   dirs is listed under its leaf name ([`server/services/sample_list.py`](server/services/sample_list.py)).
   `datasets/derived/` (`nnUNet_*`, `nnssl_*`, `biapy-*`) is not scanned; folders without split zarrs (`mips`)
-  and half-built `*.zarr.partial` outputs are skipped. The scan runs at server start and when you press **Refresh** at the top of the
+  and half-built `*.zarr.partial` outputs are skipped. The raw FlyLight stacks `downloads/**/*.h5j` are listed
+  too, as dataset **`h5j`** (see [Raw h5j stacks](#raw-h5j-stacks-dataset-h5j)). The scan runs at server start and when you press **Refresh** at the top of the
   sidebar (`POST /api/samples/refresh`); there is no periodic rescan. The sidebar shows 10
   samples per page with Previous / Next at the bottom. Next to the search box, a filter shows **All** /
   **With prediction** / **Without prediction** samples (with counts). It uses `has_predicted` for the
@@ -144,6 +145,9 @@ npm run dev
 | `SYNTH_PREVIEW_DIR` | `$SLURM_TMPDIR/synth_preview` under SLURM, else `web/.synth_preview` | Where the **Synthetic** tab writes generated previews (`<id>.zarr`, `<id>_mip.png`, `<id>.json`). |
 | `SYNTH_PREVIEW_KEEP` | `5` | Newest previews kept on disk; older ones are deleted after each generation. |
 | `SYNTH_PRESET_DIR` | `synthetic/simple_tubes/presets` | Where **Save preset** writes `<name>.json` (read by `generate.py render --params-json`). |
+| `H5J_ROOT` | `../../downloads` | Scanned for `**/*.h5j` (the flylight-mcfo download cache); each stack is sample `<stem>` of dataset `h5j`, split `test`. |
+| `H5J_CACHE_DIR` | `$SLURM_TMPDIR/h5j_cache` under SLURM, else `web/.h5j_cache` | Where an opened h5j is decoded to (`<hash>_<stem>.zarr`, uint16, all channels). |
+| `H5J_CACHE_KEEP` | `12` | Decoded stacks kept on disk (most recently opened); older ones are deleted. |
 
 
 ## API endpoints
@@ -153,12 +157,12 @@ npm run dev
 | `GET` | `/api/health` | Liveness check |
 | `GET` | `/api/prediction-sets` | List available prediction sets across models. Each carries a `source` (`biapy` \| `ppp` \| `nnunet` \| `oracle`), `kind`, and the picker fields `folder` (repo-relative results folder), `folder_name`, `setting`, `splits` (e.g. `["val","test","himanshu_20x_2k"]`) and `best_val`; BiaPy run dirs, PatchPerPix `numinst`/`instances` overlays, nnU-Net decoded instances and GT oracles. |
 | `GET` | `/api/samples` | List samples with `split`, `dataset`, path status; `has_predicted` is scoped to `prediction_set` when set (dataset-aware for colliding stems) |
-| `GET` | `/api/samples/{name}/meta` | Volume shapes, dtypes, and `voxel_size_um` `[vx,vy,vz]` µm (X,Y,Z). **Required** `dataset` query param. Optional `prediction_set`. `gt_instances` is `null` when absent (himanshu). |
+| `GET` | `/api/samples/{name}/meta` | Volume shapes, dtypes, and `voxel_size_um` `[vx,vy,vz]` µm (X,Y,Z). **Required** `dataset` query param. Optional `prediction_set`. `gt_instances` is `null` when absent (himanshu). Also `channel_kinds` (`signal`/`reference` per raw channel; h5j only), `raw_units` `{scale, label, max}` (stored raw → raw units for the linear window), `h5j` (source stack, pixel formats, per-channel min/max/p99.9; h5j only) and `paired` (the same image in other datasets: an h5j and its converted zarrs). The first meta request of an h5j decodes it (~5–20 s). |
 | `GET` | `/api/samples/{name}/metrics` | Scoring metrics (`dataset` required; `prediction_set` selects the run): curated **FISBe leaderboard** (`leaderboard`: S · avF1 · C · clDiceTP · tp · FS · FM · nPred · nGT), plus raw `tests/metrics` TOML and CSV. |
 | `GET` | `/api/aggregate-metrics` | Samples × metrics matrices for one prediction set (`prediction_set`, `threshold`), partitioned into `groups["{split}/{dataset}"]` (e.g. `test/completely`, `test/synth_vh`, `test/himanshu`) plus `groupOrder`. |
-| `GET` | `/api/samples/{name}/slice.png` | 2D slice (`dataset` required; `volume`, `channel`, `axis`, `index`) |
-| `GET` | `/api/samples/{name}/mip.png` | Maximum-intensity projection (`dataset` required; `volume`, `channel`). `volume=raw&channel=all` → RGB raw MIP; `volume=gt&channel=all` → merged colored GT MIP when GT exists. |
-| `GET` | `/api/samples/{name}/volume.bin` | Downsampled 3D volume (`dataset` required; `volume=raw\|gt\|predicted`, `channel`, `max_size`, `prediction_set` for predicted). Headers include `X-Voxel-Size-Um` (original voxel µm; client multiplies by downsample factor for VTK spacing). |
+| `GET` | `/api/samples/{name}/slice.png` | 2D slice (`dataset` required; `volume`, `channel`, `axis`, `index`; raw: `display`, `vmin`, `vmax`) |
+| `GET` | `/api/samples/{name}/mip.png` | Maximum-intensity projection (`dataset` required; `volume`, `channel`; raw: `display`, `vmin`, `vmax`). `volume=raw&channel=all` → RGB raw MIP; `volume=gt&channel=all` → merged colored GT MIP when GT exists. |
+| `GET` | `/api/samples/{name}/volume.bin` | Downsampled 3D volume (`dataset` required; `volume=raw\|gt\|predicted`, `channel`, `max_size`, `prediction_set` for predicted; raw: `display`, `vmin`, `vmax`). Headers include `X-Voxel-Size-Um` (original voxel µm; client multiplies by downsample factor for VTK spacing). |
 | `GET` | `/api/synth/schema` | Synthetic tab knobs: every generator field with section, label, help, bounds; built-in and saved preset names. |
 | `GET` | `/api/synth/presets/{name}` | Full geometry / render / noise values of a built-in (`simple_v1`, `simple_v2`) or saved preset. |
 | `POST` | `/api/synth/presets` | Save knob values as `SYNTH_PRESET_DIR/<name>.json` (`409` if it exists and `overwrite` is not set). Returns the path and the `generate.py` / sbatch commands. |
@@ -173,7 +177,7 @@ volumes match biological shape (including Gen1 Z anisotropy).
 
 | Source | `voxel_size_um` `[vx, vy, vz]` |
 |--------|-------------------------------|
-| Zarr root attrs | Used when present (`synth_*` writes them; `flylight-mcfo` writes them from the h5j) |
+| Zarr root attrs | Used when present (`synth_*` writes them; `flylight-mcfo` writes them from the h5j; the `h5j` decode cache copies the h5j `voxel_size`) |
 | `completely` / `partly` / synth fallback | `[0.44, 0.44, 0.44]` |
 | `himanshu` fallback | `[0.461122, 0.461122, 0.7]` (Gen1 default) |
 
@@ -259,6 +263,33 @@ the result before building a dataset.
 
 Needs `scipy` in the `webdev` overlay (installed 2026-11-28).
 
+### Raw h5j stacks (dataset `h5j`)
+
+Shows the FlyLight stacks `flylight-mcfo download` fetched, as they are before `convert`, next to the zarrs
+made from them (`mcfo20x_5k`, `mcfo20x_r044_5k`, …). Code: [`server/services/h5j_source.py`](server/services/h5j_source.py).
+
+- **Listing.** Every `H5J_ROOT/**/*.h5j` (default `downloads/`) is a sample of dataset `h5j`, split `test`,
+  named like its converted zarr (`…-unaligned_stack.h5j` → `…-unaligned`). If two release folders hold the
+  same stack, the first in sorted order is listed. Refresh rescans.
+- **No preprocessing.** On first open the stack is decoded with the same PyAV loop as
+  `flylight_mcfo.h5j.read_h5j`, but every channel is kept: 12-bit values (0–4095) in uint16, native grid
+  and voxel size from the h5j, no bit shift, no resampling, no normalization. The reference channel is kept
+  too, stored last, so the channel buttons read **R G B Ref** and **All** shows the same 3 signal channels as
+  the converted zarr. The decode goes to a cache zarr in `H5J_CACHE_DIR` (node-local SSD under SLURM): about
+  5–7 s for a 20x stack, after that the h5j reads like any zarr. The footer gives the source path, pixel
+  format and per-channel min–max (p99.9).
+  `tests/web_server/test_h5j_source.py` checks that `min(decoded >> 4, 255)` equals the `mcfo20x_elife_2k`
+  zarr byte for byte.
+- **Switching.** Above the viewers, **Same image:** lists the h5j and every zarr of that image (`meta.paired`:
+  same name, or the zarr's `source_s3_key` attr). Switching keeps the view mode, axis, channel, display
+  settings and 3D camera, and moves the slice to the same physical plane (µm), so `r044` (0.44 µm, resampled)
+  lands on the plane the 20x h5j showed. The sidebar follows the selection.
+- **Intensity.** **Auto** is the usual per-image percentile stretch, which makes an h5j and its uint8 zarr look
+  almost the same. **Linear (12-bit units)** maps a fixed window `[vmin, vmax]` in 12-bit values, with uint8
+  `raw >> 4` zarrs shown ×16. A voxel then has the same grey in both, so the dropped low 4 bits and clipping
+  show (h5j ≥ zarr, by at most `15 / (vmax − vmin) · 255` grey levels). The window is shared by the slice
+  and 3D tabs and kept across samples. On an h5j, Linear starts at `[0, p99.9]`; **Fit to p99.9** resets it.
+
 ### Selecting a prediction set
 
 `/api/prediction-sets` merges sets from every model source, so you can compare predictions across setups. The picker above the viewer tabs (`components/PredictionSetPicker.tsx`) has two dropdowns:
@@ -278,7 +309,6 @@ When a stem exists under both leaves (e.g. older mixed dumps under `test/` plus 
 
 ## Follow-ups (not in scaffold)
 
-- h5j / MCFO raw stack support via PyImageJ pipeline
 - Full-resolution in-browser 3D volume rendering (tile streaming)
 - PatchPerPix instance scores: FISBe leaderboard names via `leaderboard`; raw TOML/`summary.csv` keys remain in the lower Scoring Metrics sections (see `md_guides/web/web_fisbe_metrics.md`)
 - Authentication and production deployment

@@ -8,6 +8,10 @@ Folders without ``<split>/*.zarr`` (``mips``) are skipped, and so are half-built
 ``*.zarr.partial`` outputs. A split that is a symlink into an unmounted SquashFS (e.g.
 ``simple_v2/train``) is skipped too.
 
+Raw FlyLight stacks ``H5J_ROOT/**/*.h5j`` (``downloads/``) are dataset ``h5j``, split ``test``, named like
+their converted zarrs (services/h5j_source.py); their sample path is the decode cache zarr, which
+``h5j_source.ensure_decoded`` creates on first open. A ``datasets/<category>/h5j`` folder would take the name.
+
 The scan runs on first use and again on ``refresh_samples()`` (the sidebar Refresh button,
 ``POST /api/samples/refresh``); there is no periodic rescan.
 
@@ -30,9 +34,12 @@ from config import (
     DATASET_CATEGORIES,
     DATASETS_ROOT,
     FISBE_ROOT,
+    H5J_DATASET,
+    H5J_ROOT,
     SAMPLE_LIST_PATH,
     SYNTH_PREVIEW_DATASET,
 )
+from services import h5j_source
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -91,6 +98,8 @@ class _Scan:
     dir_names: frozenset[str]
     # Dataset name -> its folder, for every candidate dataset under DATASETS_ROOT.
     dataset_dirs: dict[str, Path]
+    # Dataset ``h5j``: sample name -> .h5j path under H5J_ROOT (empty when a datasets/ folder is named h5j).
+    h5j_paths: dict[str, Path]
 
 
 _scan: _Scan | None = None
@@ -104,6 +113,11 @@ def _dataset_root(dataset: str) -> Path:
 
 
 def _resolve_zarr_path(split: str, name: str, dataset: str) -> Path:
+    if dataset == H5J_DATASET:
+        src = _current_scan().h5j_paths.get(name)
+        if src is not None:
+            # Decode cache path; it exists only after h5j_source.ensure_decoded(src).
+            return h5j_source.cache_path(src)
     if dataset == SYNTH_PREVIEW_DATASET:
         from services.synth_preview import preview_zarr_path
 
@@ -194,12 +208,25 @@ def _scan_data_root() -> _Scan:
     entries: list[SampleEntry] = []
     found: list[str] = []
     candidates = _candidate_datasets()
-    for dataset in sorted(candidates, key=_dataset_sort_key):
-        root = candidates[dataset]
+    if H5J_DATASET in candidates:
+        _logger.warning(
+            "dataset folder %s takes the name %r; the .h5j stacks under %s are not listed",
+            candidates[H5J_DATASET], H5J_DATASET, H5J_ROOT,
+        )
+        h5j_paths: dict[str, Path] = {}
+    else:
+        h5j_paths = h5j_source.scan(H5J_ROOT)
+    names = set(candidates) | ({H5J_DATASET} if h5j_paths else set())
+    for dataset in sorted(names, key=_dataset_sort_key):
         n_before = len(entries)
-        for split in SPLITS:
-            for name in _scan_split(root / split):
-                entries.append(SampleEntry(split, name, dataset, True))
+        if dataset == H5J_DATASET and dataset not in candidates:
+            for name in sorted(h5j_paths):
+                entries.append(SampleEntry(h5j_source.H5J_SPLIT, name, dataset, True))
+        else:
+            root = candidates[dataset]
+            for split in SPLITS:
+                for name in _scan_split(root / split):
+                    entries.append(SampleEntry(split, name, dataset, True))
         if len(entries) > n_before:
             found.append(dataset)
     on_disk = {(e.dataset, e.split) for e in entries}
@@ -218,6 +245,7 @@ def _scan_data_root() -> _Scan:
         ),
         dir_names=frozenset(KNOWN_DATASETS) | frozenset(found),
         dataset_dirs=candidates,
+        h5j_paths=h5j_paths,
     )
     counts = {d: sum(1 for e in entries if e.dataset == d) for d in found}
     _logger.info(
@@ -308,6 +336,27 @@ def _synth_preview_entry(name: str) -> SampleEntry | None:
 
 def sample_zarr_path(entry: SampleEntry) -> Path:
     return _resolve_zarr_path(entry.split, entry.name, entry.dataset)
+
+
+def h5j_source_path(name: str) -> Path | None:
+    """The ``.h5j`` file of sample ``name`` of dataset ``h5j`` (None when not listed)."""
+    return _current_scan().h5j_paths.get(name)
+
+
+def paired_samples(entry: SampleEntry, source_s3_key: str | None = None) -> list[SampleEntry]:
+    """Other samples of the same image: same name in another dataset (an h5j and the zarrs converted from
+    it share the name), plus the h5j whose path is ``H5J_ROOT/<source_s3_key>`` (zarr root attr written by
+    ``flylight-mcfo convert``). Display order of the datasets.
+    """
+    scan = _current_scan()
+    out = [e for e in scan.entries if e.name == entry.name and e.dataset != entry.dataset]
+    if source_s3_key and entry.dataset != H5J_DATASET:
+        name = h5j_source.stem_from_h5j(Path(str(source_s3_key)).name)
+        if scan.h5j_paths.get(name) == H5J_ROOT / str(source_s3_key) and not any(
+            e.dataset == H5J_DATASET and e.name == name for e in out
+        ):
+            out.insert(0, SampleEntry(h5j_source.H5J_SPLIT, name, H5J_DATASET, True))
+    return out
 
 
 def namespaced_stem(entry: SampleEntry) -> str:

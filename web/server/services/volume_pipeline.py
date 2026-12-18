@@ -52,6 +52,88 @@ def to_display_rgb_from_channels(data_cyx: np.ndarray) -> np.ndarray:
     return np.moveaxis(uint8, 0, -1)
 
 
+DisplayMode = Literal["auto", "linear"]
+
+
+class RawDisplay(NamedTuple):
+    """How raw intensities become display bytes.
+
+    ``auto``: per-image percentile stretch + gamma (``enhance_display_values``).
+    ``linear``: ``clip((v * scale - vmin) / (vmax - vmin), 0, 1)`` with no gamma, where ``scale`` turns
+    stored values into the raw units of ``raw_units`` (12-bit for FlyLight) and ``vmin``/``vmax`` are in
+    those units, so an h5j and the uint8 zarr made from it map one voxel to the same brightness.
+    """
+
+    mode: DisplayMode = "auto"
+    vmin: float = 0.0
+    vmax: float = 4095.0
+
+
+AUTO_DISPLAY = RawDisplay()
+
+
+def raw_units(attrs: dict, dtype) -> dict:
+    """``{scale, label, max}``: factor from stored raw values to raw units, the units' name and maximum.
+
+    FlyLight zarrs (``flylight-mcfo convert`` attrs ``bits`` / ``raw_u8_shift``) and decoded h5j map to the
+    microscope's 12-bit values: uint8 ``min(raw >> 4, 255)`` x16, 16-bit ``raw << 4`` x1/16, 12-bit x1.
+    Anything else keeps its stored units (max from ``raw_value_max``, else 4095 for uint16 FlyLight data,
+    else the dtype range; 1 for floats).
+    """
+    bits = attrs.get("bits")
+    shift = attrs.get("raw_u8_shift")
+    if bits == 8 and isinstance(shift, (int, float)) and not isinstance(shift, bool) and shift > 0:
+        src_bits = 8 + int(shift)
+        return {"scale": float(2 ** int(shift)), "label": f"{src_bits}-bit", "max": 2 ** src_bits - 1}
+    if bits == 16:
+        return {"scale": 1.0 / 16.0, "label": "12-bit", "max": 4095}
+    if isinstance(bits, int) and not isinstance(bits, bool) and 8 <= bits <= 16:
+        return {"scale": 1.0, "label": f"{bits}-bit", "max": 2 ** bits - 1}
+    dt = np.dtype(dtype)
+    vmax_attr = attrs.get("raw_value_max")
+    if isinstance(vmax_attr, (int, float)) and not isinstance(vmax_attr, bool) and vmax_attr > 0:
+        top = vmax_attr
+    elif dt.kind == "f":
+        top = 1
+    elif dt == np.uint16:
+        top = 4095
+    elif dt.kind in "ui":
+        top = int(np.iinfo(dt).max)
+    else:
+        top = 1
+    return {"scale": 1.0, "label": "stored", "max": top}
+
+
+def linear_display_values(data: np.ndarray, scale: float, vmin: float, vmax: float) -> np.ndarray:
+    """0-1 float32: ``clip((data * scale - vmin) / (vmax - vmin), 0, 1)``."""
+    span = float(vmax) - float(vmin)
+    if span <= 0:
+        raise ValueError(f"vmax must be > vmin, got vmin={vmin} vmax={vmax}")
+    values = data.astype(np.float32) * np.float32(scale)
+    return np.clip((values - np.float32(vmin)) / np.float32(span), 0.0, 1.0)
+
+
+def _to_uint8(values01: np.ndarray) -> np.ndarray:
+    return np.rint(values01 * 255.0).astype(np.uint8)
+
+
+def display_uint8(data: np.ndarray, display: RawDisplay = AUTO_DISPLAY, scale: float = 1.0) -> np.ndarray:
+    """Single-channel display bytes: auto stretch or a linear window in raw units."""
+    if display.mode == "linear":
+        return _to_uint8(linear_display_values(data, scale, display.vmin, display.vmax))
+    return to_display_uint8(data)
+
+
+def display_rgb(data_c: np.ndarray, display: RawDisplay = AUTO_DISPLAY, scale: float = 1.0) -> np.ndarray:
+    """C,... channels (C <= 3) -> ...,3 uint8 with one shared mapping (auto stretch or linear window)."""
+    n_ch = min(data_c.shape[0], 3)
+    if display.mode == "linear":
+        out = _to_uint8(linear_display_values(data_c[:n_ch], scale, display.vmin, display.vmax))
+    else:
+        out = (enhance_display_values(data_c[:n_ch]) * 255).astype(np.uint8)
+    return np.moveaxis(out, 0, -1)
+
+
 class VolumeBytesResult(NamedTuple):
     data: bytes
     shape: tuple[int, int, int]

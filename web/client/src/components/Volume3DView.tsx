@@ -3,6 +3,7 @@ import {
   ChannelParam,
   Dataset,
   fetchVolumeData,
+  RawDisplay,
   VolumeKind,
 } from "../api/client";
 import { CameraSync } from "../utils/cameraSync";
@@ -36,6 +37,8 @@ interface Volume3DViewProps {
   contrast: number;
   /** Per-channel intensity for raw RGB mode; ignored for instance overlays. */
   channelGains?: ChannelGains;
+  /** Raw intensity mapping (auto stretch / linear window); ignored for `gt`. */
+  display?: RawDisplay;
   /** Shared camera-link group; when set, this view registers under `syncId`. */
   cameraSync?: CameraSync;
   syncId?: string;
@@ -63,6 +66,7 @@ export function Volume3DView({
   brightness,
   contrast,
   channelGains,
+  display,
   cameraSync,
   syncId,
 }: Volume3DViewProps) {
@@ -145,6 +149,7 @@ export function Volume3DView({
           volume,
           channel,
           maxSize,
+          display,
           signal: controller.signal,
         });
         if (cancelled || generationRef.current !== generation) return;
@@ -190,6 +195,7 @@ export function Volume3DView({
     channel,
     mode,
     maxSize,
+    display,
     fitAndRender,
     renderScene,
   ]);

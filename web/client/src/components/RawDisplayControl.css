@@ -1,0 +1,41 @@
+.raw-display__row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.raw-display__row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.raw-display__tag {
+  width: 2rem;
+  font-size: 0.75rem;
+  color: #8b919c;
+}
+
+.raw-display__num {
+  width: 4.5rem;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid #2a2f3a;
+  border-radius: 4px;
+  background: #1a1e28;
+  color: #c8cdd6;
+  font-size: 0.8rem;
+}
+
+.raw-display__hint {
+  font-size: 0.75rem;
+  color: #8b919c;
+}
+
+.raw-display__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #7aa2e3;
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
