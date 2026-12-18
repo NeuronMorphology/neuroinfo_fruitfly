@@ -1,0 +1,57 @@
+stage: choosing
+name: mcfo20x_r044_5k
+created: '2026-12-04 15:43:38'
+runtime_s: 579.5
+tool: {flylight_mcfo: 0.1.0, git_commit: aca1f21}
+config_file: data_download_methods/configs/mcfo20x_r044_5k.yaml
+receipt: data_download_methods/receipts/choosing/mcfo20x_r044_5k_20261204-154338.tsv
+counts:
+  candidate_lines: 15463
+  lines_by_status: {selected: 4353, no_match: 3458, no_mcfo: 4361, excluded: 69, no_voxel_size: 86, over_limit: 3136}
+  selected_images: 5000
+  selected_lines: 4353
+  images_per_line: {1: 3706, 2: 647}
+  selected_bytes: 117746176646
+  selected_by_area: {Brain: 2500, VNC: 2500}
+  selected_by_sex: {f: 2977, m: 2023}
+  selected_by_objective: {20x: 5000}
+  folders_failed: 0
+  excluded_images: {data_download_methods/receipts/choosing/mcfo20x_elife_2k_20261204-151444.tsv: 2000, data_download_methods/receipts/choosing/mcfo40x_5k_20261204-152133.tsv: 5000,
+    data_download_methods/receipts/choosing/mcfo20x_5k_20261204-153329.tsv: 5000}
+config:
+  name: mcfo20x_r044_5k
+  receipts_dir: data_download_methods/receipts
+  sources: {elife: null, hg_hits: null}
+  select:
+    source: s3_all
+    lines_file: null
+    line_pattern: ^(SS|MB|SL|LH|OL|VT|R)\d
+    exclude: [elife_all]
+    order: random
+    seed: 0
+    objective: 20x
+    area: any
+    balance_area: true
+    sex: any
+    alignment: unaligned
+    min_signal_channels: 3
+    per_line: null
+    max_lines: null
+    max_images: 5000
+    image_order: random
+    exclude_images: [mcfo20x_elife_2k, mcfo40x_5k, mcfo20x_5k]
+    require_voxel_size: true
+    offline: false
+    parallel: 32
+  download: {dir: downloads, parallel: 16, limit: null}
+  convert:
+    out: datasets/flylight/mcfo20x_r044_5k/test
+    format: zarr
+    bits: 8
+    normalize: null
+    voxel_size_um: 0.44
+    chunks: [128, 512, 512]
+    tiff_layout: per_channel
+    workers: 12
+    overwrite: false
+    limit: null

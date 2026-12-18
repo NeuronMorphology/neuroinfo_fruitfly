@@ -1,0 +1,50 @@
+stage: downloaded
+name: mcfo20x_r044_5k
+created: '2026-12-04 15:44:17'
+runtime_s: 7.6
+tool: {flylight_mcfo: 0.1.0, git_commit: aca1f21}
+config_file: data_download_methods/configs/mcfo20x_r044_5k.yaml
+choosing_receipt: data_download_methods/receipts/choosing/mcfo20x_r044_5k_20261204-154338.tsv
+receipt: data_download_methods/receipts/downloaded/mcfo20x_r044_5k_20261204-154417.tsv
+counts:
+  lines: 4
+  lines_by_status: {ok: 4}
+  files: 4
+  bytes: 94940707
+config:
+  name: mcfo20x_r044_5k
+  receipts_dir: data_download_methods/receipts
+  sources: {elife: null, hg_hits: null}
+  select:
+    source: s3_all
+    lines_file: null
+    line_pattern: ^(SS|MB|SL|LH|OL|VT|R)\d
+    exclude: [elife_all]
+    order: random
+    seed: 0
+    objective: 20x
+    area: any
+    balance_area: true
+    sex: any
+    alignment: unaligned
+    min_signal_channels: 3
+    per_line: null
+    max_lines: null
+    max_images: 5000
+    image_order: random
+    exclude_images: [mcfo20x_elife_2k, mcfo40x_5k, mcfo20x_5k]
+    require_voxel_size: true
+    offline: false
+    parallel: 32
+  download: {dir: downloads, parallel: 16, limit: 4}
+  convert:
+    out: datasets/flylight/mcfo20x_r044_5k/test
+    format: zarr
+    bits: 8
+    normalize: null
+    voxel_size_um: 0.44
+    chunks: [128, 512, 512]
+    tiff_layout: per_channel
+    workers: 12
+    overwrite: false
+    limit: null

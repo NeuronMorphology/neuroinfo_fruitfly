@@ -10,7 +10,7 @@ the old flat `fisbe/` dir (removed 2026-12-03, see the last section).
 datasets/
 ├── fisbe/       FISBe v1.0: real FlyLight LM with expert GT (Zenodo 10875063)
 ├── synthetic/   generated volumes with GT
-├── flylight/    real FlyLight split-line MCFO images, no GT
+├── flylight/    real FlyLight MCFO images (split + Gen1 GAL4 lines), no GT
 └── derived/     rebuildable tool-formatted copies (nnU-Net, nnssl, BiaPy, PPP fg points)
 ```
 
@@ -19,7 +19,7 @@ datasets/
 - **`<name>` is unique across all categories.** Code refers to a dataset by its bare name
   (PPP `*_datasets` lists, web `namespaced_stem = <dataset>/<sample>`, prediction subdirs) and finds it
   by checking `datasets/{fisbe,synthetic,flylight}/<name>`:
-  - bash: `source sbatch/datasets.sh; dir=$(dataset_dir himanshu_20x)` (fails unless exactly one match)
+  - bash: `source sbatch/datasets.sh; dir=$(dataset_dir mcfo20x_5k)` (fails unless exactly one match)
   - web server: `DATASETS_ROOT` + `DATASET_CATEGORIES` in `web/server/config.py`
 - A dataset stored as SquashFS keeps its parts in `<dataset>/sqf/part_*.sqf` and lists their absolute
   paths in `<dataset>/source_sqf.txt`; jobs mount every listed part (`--overlay <part>:ro`). Splits that
@@ -51,31 +51,37 @@ Files: `Readme.md` (Zenodo dataset readme), `sample_list_per_split.txt` (split m
 Older synthetic sets (`simple_v1`, `1k_v1*`, `swc2img_1k_v1`, `synth_vh*`) were deleted or archived;
 their names stay reserved (PPP `KNOWN_DATASETS`, web legacy split records).
 
-## flylight/ (real split-line MCFO, no GT, test split only)
+## flylight/ (real FlyLight MCFO, no GT, test split only)
 
-All built with `flylight-mcfo` (configs in `data_download_methods/configs/`, record in
-[`md_guides/dataset/himanshu.md`](../md_guides/dataset/himanshu.md)). Every zarr has `raw` + float16
-`raw_normalized`; `test/manifest.csv` lists the source images.
+Clean slate 2026-12-04 (MAE pretraining): every earlier set (`himanshu`, `himanshu_20x`, `himanshu_r044`,
+`himanshu_20x_2k`, `mcfo20x_brain_1k`, `mcfo20x_vnc_1k`) was deleted; their names stay reserved (old configs in
+`data_download_methods/configs/`, record in [`md_guides/dataset/himanshu.md`](../md_guides/dataset/himanshu.md)).
 
-| Name | Volumes | Raw | Voxel size (x,y,z µm) | Lines / notes |
+The current sets are built with `flylight-mcfo` (one config each in `data_download_methods/configs/`, receipts in
+`data_download_methods/receipts/`), record in
+[`md_guides/dataset/flylight_mae_sets.md`](../md_guides/dataset/flylight_mae_sets.md). Every zarr has `volumes/raw`
+**uint8** `min(raw >> 4, 255)`, 3 channels, chunks (128, 512, 512) and **no** `raw_normalized`; `test/manifest.csv`
+lists the source images. **No image is in two sets**; brain/VNC are 50/50 and lines are taken round-robin.
+
+| Name | Volumes | Lines | Objective | Voxel size (x,y,z µm) |
 |---|---|---|---|---|
-| `himanshu` | 20 | uint16, 63x native | 0.19, 0.19, 0.38 | old Himanshu list (46 GB); source of `himanshu_r044` |
-| `himanshu_r044` | 20 | uint16 | 0.44 iso | `himanshu` resampled to FISBe spacing (7.2 GB) |
-| `himanshu_20x` | 20 | uint16, 20x native | 0.52, 0.52, 1.0 | current Himanshu list (7.0 GB) |
-| `himanshu_20x_2k` | 2000 | uint8 (`raw >> 4`), chunks (1,≤128,512,512) | 0.52, 0.52, 1.0 | first 2000 eLife adult lines, 1268 brain / 732 VNC (688 GB) |
-| `mcfo20x_brain_1k` | 1000 | uint8, chunks (1,128,256,256) | 0.52, 0.52, 1.0 | SS lines outside the eLife CSV, brain (352 GB) |
-| `mcfo20x_vnc_1k` | 1000 | as above | 0.52, 0.52, 1.0 | as above, VNC, disjoint from brain (265 GB) |
+| `mcfo20x_elife_2k` | 2000 | eLife 98405 Adult lines | 20x | native (0.52, 0.52, 1.0 mostly) |
+| `mcfo40x_5k` | 5000 | not in the eLife table: Gen1 GAL4 R/VT (only 40x MCFO source) | 40x | 0.44 iso (native) |
+| `mcfo20x_5k` | 5000 | not in the eLife table: split SS/MB/SL/LH/OL + Gen1 R/VT | 20x | native |
+| `mcfo20x_r044_5k` | 5000 | as `mcfo20x_5k`, matched by line and area (other flies) | 20x | resampled to 0.44 iso |
 
 ## derived/ (rebuildable)
 
+Emptied 2026-12-04 (MAE clean slate): the nnU-Net (`Dataset501–503`, `infer_*`), nnssl (`Dataset601–604`), BiaPy and
+`fg_points` copies were deleted. Rebuild what a job needs with its prep script:
+
 | Dir | Contents | Built by / guide |
 |---|---|---|
-| `nnUNet_raw` | `Dataset501_FISBeCompletely` (from `completely`); `Dataset502/503_FISBeContact{R2,R3}` (images are relative links into 501); `infer_himanshu{,_20x,_r044}` (prediction inputs) | `sbatch/nnunet/nnunet_prep_sbatch.sh`, `nnunet_convert_infer_sbatch.sh`; [`md_guides/nnunet/nnunet_fisbe.md`](../md_guides/nnunet/nnunet_fisbe.md) |
-| `nnUNet_preprocessed_ssl` | Dataset501/502, nnU-Net master (2.9 dev), the only nnU-Net since 2026-12-02 (the 2.8.1 `nnUNet_preprocessed` was deleted) | `sbatch/nnunet/nnunet_prep_sbatch.sh` (501), `sbatch/nnssl/nnssl_preprocess_contact_sbatch.sh` (502) |
-| `nnssl_raw`, `nnssl_preprocessed` | `Dataset601_FISBeCompletelyMAE`, `602_FISBeMAE20x`, `603_FISBeMAE20x12b` (603 also as float16 config `median_f16`, 2026-12-03) (image paths in JSON use `$nnssl_raw` / `$nnssl_preprocessed`) | `nnssl_work_folder/*_to_nnssl.py` via `sbatch/nnssl/`; [`md_guides/nnssl/nnssl_fisbe.md`](../md_guides/nnssl/nnssl_fisbe.md) |
-| `biapy-no-aug-zarr` | `completely` as BiaPy ZYXC raw/label zarrs | `biapy_work_folder/biapy_prep_main.py` |
-| `biapy-1k_v1_u8-zarr` | deleted synthetic `1k_v1_u8` in BiaPy format; `test_remaining*` link into `test/` | `sbatch/biapy/biapy_prep_1k_sbatch.sh`; [`md_guides/biapy/biapy_1k_v1_u8.md`](../md_guides/biapy/biapy_1k_v1_u8.md) |
-| `fg_points` | PPP foreground-point CSVs, `fg_points/<name>/<stem>.csv` (`simple_v2` → `/simple_v2/fg_points`) | `sbatch/ppp/prep/prepare_fg_points_sbatch.sh` (`prepare_fg_points_csv.py`) / synthetic generator |
+| `nnUNet_raw` | `Dataset501_FISBeCompletely` (from `completely`); `Dataset502/503_FISBeContact{R2,R3}` (images are relative links into 501); `infer_<set>` (prediction inputs) | `sbatch/nnunet/nnunet_prep_sbatch.sh`, `nnunet_convert_infer_sbatch.sh`; [`md_guides/nnunet/nnunet_fisbe.md`](../md_guides/nnunet/nnunet_fisbe.md) |
+| `nnUNet_preprocessed_ssl` | nnU-Net master (2.9 dev) preprocessed data | `sbatch/nnunet/nnunet_prep_sbatch.sh` (501), `sbatch/nnssl/nnssl_preprocess_contact_sbatch.sh` (502) |
+| `nnssl_raw`, `nnssl_preprocessed` | MAE pretraining sets (image paths in JSON use `$nnssl_raw` / `$nnssl_preprocessed`) | `nnssl_work_folder/*_to_nnssl.py` via `sbatch/nnssl/`; [`md_guides/nnssl/nnssl_fisbe.md`](../md_guides/nnssl/nnssl_fisbe.md) |
+| `biapy-*` | BiaPy ZYXC raw/label zarrs | `biapy_work_folder/biapy_prep_main.py` |
+| `fg_points` | PPP foreground-point CSVs, `fg_points/<name>/<stem>.csv` (`simple_v2`'s are inside its sqf at `/simple_v2/fg_points`) | `sbatch/ppp/prep/prepare_fg_points_sbatch.sh` (`prepare_fg_points_csv.py`) / synthetic generator |
 
 Env defaults pointing here: `sbatch/nnunet/nnunet_common.sh` (`nnUNet_raw`, `nnUNet_preprocessed` → `nnUNet_preprocessed_ssl`),
 `sbatch/nnssl/nnssl_common.sh` (`nnssl_raw`, `nnssl_preprocessed`, ...). Some files store old

@@ -1,0 +1,5 @@
+line	status	image_ids	file_count	bytes	local_paths	s3_keys	error
+R67A09	ok	8338290	1	14564296	downloads/Annotator Gen1 MCFO/R67A09/R67A09-20140626_19_A4-f-20x-brain-GAL4-unaligned_stack.h5j	Annotator Gen1 MCFO/R67A09/R67A09-20140626_19_A4-f-20x-brain-GAL4-unaligned_stack.h5j	
+SS03181	ok	8632842	1	24264336	downloads/Split-GAL4 Omnibus Broad/SS03181/SS03181-20150723_19_B3-f-20x-brain-Split_GAL4-unaligned_stack.h5j	Split-GAL4 Omnibus Broad/SS03181/SS03181-20150723_19_B3-f-20x-brain-Split_GAL4-unaligned_stack.h5j	
+VT026669	ok	8338779	1	18155031	downloads/Annotator Gen1 MCFO/VT026669/VT026669-20151125_22_C4-f-20x-brain-GAL4-unaligned_stack.h5j	Annotator Gen1 MCFO/VT026669/VT026669-20151125_22_C4-f-20x-brain-GAL4-unaligned_stack.h5j	
+SS65399	ok	8568948	1	37957044	downloads/Split-GAL4 Omnibus Broad/SS65399/SS65399-20190509_21_D6-f-20x-brain-Split_GAL4-unaligned_stack.h5j	Split-GAL4 Omnibus Broad/SS65399/SS65399-20190509_21_D6-f-20x-brain-Split_GAL4-unaligned_stack.h5j	

@@ -1,0 +1,34 @@
+# MAE clean slate 2026-12-04, set 4 of 4 (md_guides/dataset/flylight_mae_sets.md): 5000 20x MCFO images from
+# the same pool as mcfo20x_5k, resampled to 0.44 um isotropic, uint8 only. Same source, pattern and seed, so the
+# shuffled line order is identical (keep it online: offline sees only cached lines, a different list shuffles
+# differently); minus mcfo20x_5k's images it takes the next image of the same lines, so the two sets are matched
+# by line and area (different flies). Select after mcfo20x_5k.
+name: mcfo20x_r044_5k
+receipts_dir: data_download_methods/receipts
+select:
+  source: s3_all
+  exclude: [elife_all]
+  line_pattern: '^(SS|MB|SL|LH|OL|VT|R)\d'
+  exclude_images: [mcfo20x_elife_2k, mcfo40x_5k, mcfo20x_5k]
+  order: random
+  seed: 0
+  image_order: random
+  objective: 20x
+  area: any
+  balance_area: true
+  alignment: unaligned
+  min_signal_channels: 3
+  per_line: null
+  max_images: 5000
+  parallel: 32
+download:
+  dir: downloads
+  parallel: 16
+convert:
+  out: datasets/flylight/mcfo20x_r044_5k/test
+  format: zarr
+  bits: 8
+  normalize: null
+  voxel_size_um: 0.44
+  chunks: [128, 512, 512]
+  workers: 12

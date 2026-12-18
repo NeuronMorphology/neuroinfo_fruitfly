@@ -11,7 +11,7 @@
 
 # Run one stage of the flylight-mcfo pipeline (submodule flylight-mcfo/) from a YAML config, inside
 # env/mcfo.ext3 (built by sbatch/env/mcfo_env_create_sbatch.sh). Receipts go to the config's receipts_dir
-# (data_download_methods/receipts/{choosing,downloaded,converted}/). Guide: md_guides/dataset/himanshu.md.
+# (data_download_methods/receipts/{choosing,downloaded,converted}/). Guide: md_guides/dataset/data_download_pipeline.md.
 #
 # Submit from repo root:
 #   CONFIG=data_download_methods/configs/himanshu_20x.yaml STAGE=select   sbatch sbatch/data/flylight_mcfo_sbatch.sh

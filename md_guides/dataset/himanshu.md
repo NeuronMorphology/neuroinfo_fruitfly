@@ -2,6 +2,11 @@
 
 Last updated 2026-12-04.
 
+> **Deleted 2026-12-04 (MAE clean slate).** Every set on this page (`himanshu`, `himanshu_20x`, `himanshu_r044`,
+> `himanshu_20x_2k`, `mcfo20x_vnc_1k`, `mcfo20x_brain_1k`) was removed from `datasets/flylight/`, with their h5j
+> downloads. This page stays as the record of how they were built (configs in `data_download_methods/configs/`).
+> The current FlyLight sets are in [`flylight_mae_sets.md`](flylight_mae_sets.md).
+
 A test-only set for PatchPerPix inference: MCFO images of 20 Janelia split-GAL4 lines,
 taken from each line's **own** MCFO samples on the public FlyLight S3 bucket
 (`s3://janelia-flylight-imagery`, anonymous). There is no ground truth, so the set has no

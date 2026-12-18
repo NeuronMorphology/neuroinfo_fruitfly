@@ -1,0 +1,33 @@
+# MAE clean slate 2026-12-04, set 2 of 4 (md_guides/dataset/flylight_mae_sets.md): 5000 40x MCFO images of
+# lines in no row of the eLife table. 40x MCFO exists only for Gen1 GAL4 lines (R*/VT*, release "Gen1 MCFO");
+# its stacks are already 0.44 um isotropic, so voxel_size_um 0.44 resamples nothing but outliers.
+# Brain (central-brain tile) / VNC 2500/2500, lines round-robin, uint8 only.
+name: mcfo40x_5k
+receipts_dir: data_download_methods/receipts
+select:
+  source: s3_all
+  exclude: [elife_all]
+  line_pattern: '^(VT|R)\d'
+  exclude_images: [mcfo20x_elife_2k]
+  order: random
+  seed: 0
+  image_order: random
+  objective: 40x
+  area: any
+  balance_area: true
+  alignment: unaligned
+  min_signal_channels: 3
+  per_line: null
+  max_images: 5000
+  parallel: 32
+download:
+  dir: downloads
+  parallel: 16
+convert:
+  out: datasets/flylight/mcfo40x_5k/test
+  format: zarr
+  bits: 8
+  normalize: null
+  voxel_size_um: 0.44
+  chunks: [128, 512, 512]
+  workers: 12

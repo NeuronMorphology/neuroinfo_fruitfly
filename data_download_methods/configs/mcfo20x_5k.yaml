@@ -1,0 +1,33 @@
+# MAE clean slate 2026-12-04, set 3 of 4 (md_guides/dataset/flylight_mae_sets.md): 5000 20x MCFO images of
+# lines in no row of the eLife table: split lines (SS/MB/SL/LH/OL) and Gen1 GAL4 lines (R/VT, release
+# "Annotator Gen1 MCFO"); IS* lines are 1-colour Chrimson, not MCFO. Native grid, uint8 only.
+# Brain/VNC 2500/2500, lines round-robin. mcfo20x_r044_5k is the same pool and seed minus these images.
+name: mcfo20x_5k
+receipts_dir: data_download_methods/receipts
+select:
+  source: s3_all
+  exclude: [elife_all]
+  line_pattern: '^(SS|MB|SL|LH|OL|VT|R)\d'
+  exclude_images: [mcfo20x_elife_2k, mcfo40x_5k]
+  order: random
+  seed: 0
+  image_order: random
+  objective: 20x
+  area: any
+  balance_area: true
+  alignment: unaligned
+  min_signal_channels: 3
+  per_line: null
+  max_images: 5000
+  parallel: 32
+download:
+  dir: downloads
+  parallel: 16
+convert:
+  out: datasets/flylight/mcfo20x_5k/test
+  format: zarr
+  bits: 8
+  normalize: null
+  voxel_size_um: native
+  chunks: [128, 512, 512]
+  workers: 12

@@ -1,0 +1,56 @@
+stage: choosing
+name: mcfo20x_elife_2k
+created: '2026-12-04 15:14:44'
+runtime_s: 164.1
+tool: {flylight_mcfo: 0.1.0, git_commit: aca1f21}
+config_file: data_download_methods/configs/mcfo20x_elife_2k.yaml
+receipt: data_download_methods/receipts/choosing/mcfo20x_elife_2k_20261204-151444.tsv
+counts:
+  candidate_lines: 3060
+  lines_by_status: {selected: 1822, no_mcfo: 956, no_match: 85, no_voxel_size: 3, over_limit: 194}
+  selected_images: 2000
+  selected_lines: 1822
+  images_per_line: {1: 1644, 2: 178}
+  selected_bytes: 57504573749
+  selected_by_area: {Brain: 1000, VNC: 1000}
+  selected_by_sex: {m: 764, f: 1236}
+  selected_by_objective: {20x: 2000}
+  folders_failed: 0
+  excluded_images: {}
+config:
+  name: mcfo20x_elife_2k
+  receipts_dir: data_download_methods/receipts
+  sources: {elife: null, hg_hits: null}
+  select:
+    source: elife
+    lines_file: null
+    line_pattern: null
+    exclude: []
+    order: random
+    seed: 0
+    objective: 20x
+    area: any
+    balance_area: true
+    sex: any
+    alignment: unaligned
+    min_signal_channels: 3
+    per_line: null
+    max_lines: null
+    max_images: 2000
+    image_order: random
+    exclude_images: []
+    require_voxel_size: true
+    offline: false
+    parallel: 32
+  download: {dir: downloads, parallel: 16, limit: null}
+  convert:
+    out: datasets/flylight/mcfo20x_elife_2k/test
+    format: zarr
+    bits: 8
+    normalize: null
+    voxel_size_um: native
+    chunks: [128, 512, 512]
+    tiff_layout: per_channel
+    workers: 12
+    overwrite: false
+    limit: null

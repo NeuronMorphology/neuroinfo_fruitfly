@@ -75,6 +75,8 @@ def test_normalize_legacy_fisbe_root(rp, root):
 def test_real_configs_resolve_under_datasets(rp, load_script, repo_root):
     """The live setup01 TOMLs find their datasets under the repo's datasets/ (no fisbe/ shim)."""
     import toml
+    if not (repo_root / "datasets/flylight/himanshu_20x/test").is_dir():
+        pytest.skip("datasets/flylight/himanshu_20x was deleted 2026-12-04 (MAE clean slate)")
     cp = load_script("sbatch/ppp/ppp_config_path.py")
     cfg = {}
     for name in ("default_l40s.toml", "datasets_test_himanshu_20x.toml"):

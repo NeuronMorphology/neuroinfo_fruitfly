@@ -99,7 +99,8 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
 
 ## FlyLight MCFO data (flylight-mcfo)
 
-The Himanshu / MCFO sets (`datasets/flylight/himanshu*`, `datasets/flylight/mcfo20x_*`) are selected, downloaded and converted by
+The FlyLight MCFO sets (`datasets/flylight/mcfo20x_elife_2k`, `mcfo40x_5k`, `mcfo20x_5k`, `mcfo20x_r044_5k`; the
+older `himanshu*` / `mcfo20x_{brain,vnc}_1k` sets were deleted 2026-12-04) are selected, downloaded and converted by
 **`flylight-mcfo/`**, a pip-installable package kept as a submodule (`NovaBro/flylight-mcfo`) so it can be
 shared on its own; its `README.md` is the config reference. One YAML config per set in
 `data_download_methods/configs/`; each stage (`select` → `download` → `convert`) writes a receipt to
@@ -108,7 +109,9 @@ shared on its own; its `README.md` is the config reference. One YAML config per 
 `sbatch/env/mcfo_env_create_sbatch.sh` and add packages with `sbatch/env/mcfo_env_pip_sbatch.sh` (both set
 `PYTHONNOUSERSITE=1`, else pip under `--fakeroot` counts the host `~/.local` packages as installed).
 Line lists: `data_download_methods/cell_split/` (eLife 98405 table, HG hits CSV) and the pinned `*.tsv` lists.
-Dataset record: `md_guides/dataset/himanshu.md`.
+How the pipeline works (stages, receipts, running it, gotchas): `md_guides/dataset/data_download_pipeline.md`.
+Dataset record: `md_guides/dataset/flylight_mae_sets.md` (current sets; no image in two sets via `select.exclude_images`,
+round-robin over lines via `select.max_images`); `md_guides/dataset/himanshu.md` for the deleted sets.
 
 ## BiaPy
 

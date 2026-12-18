@@ -1,0 +1,29 @@
+# MAE clean slate 2026-12-04, set 1 of 4 (md_guides/dataset/flylight_mae_sets.md): 2000 20x MCFO images of
+# eLife 98405 Adult lines, native grid, uint8 only. Brain/VNC 1000/1000, lines round-robin (one image per line
+# before any line gives a second), seeded order. Select first: the other three sets exclude its images.
+name: mcfo20x_elife_2k
+receipts_dir: data_download_methods/receipts
+select:
+  source: elife                 # Adult rows of the bundled eLife table
+  order: random
+  seed: 0
+  image_order: random
+  objective: 20x
+  area: any
+  balance_area: true
+  alignment: unaligned
+  min_signal_channels: 3
+  per_line: null
+  max_images: 2000
+  parallel: 32
+download:
+  dir: downloads
+  parallel: 16
+convert:
+  out: datasets/flylight/mcfo20x_elife_2k/test
+  format: zarr
+  bits: 8                       # uint8 min(raw >> 4, 255)
+  normalize: null               # raw only
+  voxel_size_um: native
+  chunks: [128, 512, 512]
+  workers: 12
