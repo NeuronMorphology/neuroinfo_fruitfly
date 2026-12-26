@@ -1,0 +1,51 @@
+stage: downloaded
+name: mcfo40x_z8_5k
+created: '2026-12-17 23:35:04'
+runtime_s: 372.3
+tool: {flylight_mcfo: 0.2.0, git_commit: f859051}
+config_file: data_download_methods/configs/mcfo40x_z8_5k.yaml
+choosing_receipt: data_download_methods/receipts/choosing/mcfo40x_5k_20261204-152133.tsv
+receipt: data_download_methods/receipts/downloaded/mcfo40x_z8_5k_20261217-233504.tsv
+counts:
+  lines: 4572
+  lines_by_status: {exists: 4, ok: 4568}
+  files: 5000
+  bytes: 128778198805
+config:
+  name: mcfo40x_z8_5k
+  receipts_dir: data_download_methods/receipts
+  sources: {elife: null, hg_hits: null}
+  select:
+    source: s3_all
+    lines_file: null
+    line_pattern: ^(VT|R)\d
+    exclude: [elife_all]
+    order: random
+    seed: 0
+    objective: 40x
+    area: any
+    balance_area: true
+    sex: any
+    alignment: unaligned
+    min_signal_channels: 3
+    per_line: null
+    max_lines: null
+    max_images: 5000
+    image_order: random
+    exclude_images: [mcfo20x_elife_2k]
+    require_voxel_size: true
+    offline: false
+    parallel: 32
+  download: {dir: downloads, parallel: 16, limit: null}
+  convert:
+    out: datasets/flylight/mcfo40x_z8_5k/test
+    format: zarr
+    bits: 12
+    normalize: {method: zscore, dtype: uint8, u8_min: 0, u8_max: 31.875}
+    write_raw: false
+    voxel_size_um: 0.44
+    chunks: [128, 512, 512]
+    tiff_layout: per_channel
+    workers: 12
+    overwrite: false
+    limit: null
