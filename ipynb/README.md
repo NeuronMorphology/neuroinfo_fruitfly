@@ -13,6 +13,7 @@ Notebooks are grouped by topic. **Status** says whether a notebook can still run
 | `split_eda.ipynb` | Split-GAL4 screen lines vs eLife cell-type table, MCFO line lists | `data_download_methods/cell_split/*.csv` | runnable |
 | `flylight-eda.ipynb` | Browse the eLife 98405 cell-type lines table (load, value counts, lookup/filter) | `data_download_methods/cell_split/elife-98405-fig1-data1-v2.xlsx - Cell type lines.csv` | runnable |
 | `h5j_specs.ipynb` | Bit depth, value range, dimensions and voxel size of the downloaded FlyLight `.h5j` stacks (one walkthrough + a table of all) | `downloads/**/*.h5j`; needs PyAV (`av`) in the `basic` kernel | runnable |
+| `h5j_view3d.ipynb` | Interactive 3D (k3d) view of one raw `.h5j` stack, signal channels as one RGB volume; standalone HTML shown inline and saved to `metrics/h5j_view3d/` | `downloads/**/*.h5j`; needs `av` and `k3d` in the `basic` kernel | runnable |
 | `eda_images.ipynb` | Raw/skeleton image viewing and skeletonization animation (PyImageJ) | hard-coded laptop `PROJECT_DIR`, `skeletons/` | record-only |
 | `gt_connectivity.ipynb` | 26-connected component check per `gt_instances` channel | `imaging_helpers_hpc/output/gt_instance_connectivity.csv` | runnable |
 
