@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Prediction-only zarr -> nnU-Net input folder (Tiff3DIO), for datasets without GT (e.g. Himanshu MCFO).
 
-Writes <out>/<case>_000{0,1,2}.tif (volumes/raw channels, uint16, zlib) + <case>.json with the spacing in
-image-axis order (ZYX). nnU-Net reads that spacing, resamples to the model's 0.44 um grid internally and
+Writes <out>/<case>_000{0,1,2}.tif (the channels of --array, default volumes/raw, in the array's dtype, zlib)
++ <case>.json with the spacing in image-axis order (ZYX). nnU-Net reads that spacing, resamples to the model's 0.44 um grid internally and
 writes probabilities back on the input grid, so native (non-0.44) volumes need no separate resampling.
 
 Spacing (pick one):
@@ -10,7 +10,11 @@ Spacing (pick one):
   --spacing-attr NAME    per case from the zarr root attr NAME, stored X Y Z (e.g. voxel_size_um of the
                          himanshu / himanshu_20x zarrs) and reversed here to Z Y X
 A missing sidecar makes Tiff3DIO assume spacing (1,1,1), so every case gets one, written last as the
-done-marker. Unlike fisbe_to_nnunet.py this writes no dataset.json / labels / splits.
+done-marker.
+
+Array: --array volumes/raw_normalized for sets stored standardized only (flylight-mcfo write_raw: false, e.g. the
+uint8 z-score of mcfo40x_z8_5k). Models that z-score each image themselves (nnU-Net ZScoreNormalization) see the
+same input from any linear encoding of it. Unlike fisbe_to_nnunet.py this writes no dataset.json / labels / splits.
 
 Usage (inside env/nnssl.ext3, see sbatch/nnunet/nnunet_convert_infer_sbatch.sh):
   python nnunet_work_folder/zarr_to_nnunet_infer.py --zarr-dir datasets/flylight/himanshu_20x/test \
@@ -42,13 +46,13 @@ def convert_case(job):
     if not a.overwrite and os.path.isfile(sidecar):
         return name, 'skipped', None, None
     g = zarr.open(zpath, mode='r')
-    raw = g['volumes/raw']
+    raw = g[a.array]
     assert raw.ndim == 4 and raw.shape[0] == 3, (name, raw.shape)
     spacing = case_spacing(g, a)
     for ch in range(3):  # one channel at a time: 63x volumes are up to 1.8 Gvox per channel
         r = raw[ch]
         tifffile.imwrite(os.path.join(a.out, f'{name}_{ch:04d}.tif'), r, compression='zlib',
-                         bigtiff=r.nbytes > 2 ** 31)
+                         photometric='minisblack', bigtiff=r.nbytes > 2 ** 31)  # Z pages, never RGB
         del r
     with open(sidecar, 'w') as fh:
         json.dump({'spacing': spacing}, fh)
@@ -57,7 +61,9 @@ def convert_case(job):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--zarr-dir', required=True, help='folder of <case>.zarr with volumes/raw [3,Z,Y,X]')
+    p.add_argument('--zarr-dir', required=True, help='folder of <case>.zarr with a [3,Z,Y,X] image array')
+    p.add_argument('--array', default='volumes/raw',
+                   help='image array inside each zarr (default volumes/raw; e.g. volumes/raw_normalized)')
     p.add_argument('--out', required=True, help='nnU-Net input folder (e.g. $nnUNet_raw/infer_<name>/imagesTs)')
     sp = p.add_mutually_exclusive_group(required=True)
     sp.add_argument('--spacing', type=float, nargs=3, metavar=('Z', 'Y', 'X'))
