@@ -8,6 +8,9 @@ is the nnU-Net baseline's, unchanged. Only the encoder initialisation differs.
 **Repo root for all submits:** `/scratch/wmz2007/neuroinfo_fruitfly`. **Every run is one job of at most 5 h**
 (user constraint, 2026-11-21). Epoch counts are sized from the smoke test.
 
+**Which `metrics/nnunet/` folder is which experiment, and why it was run:**
+[`../experiments/nnunet_experiments.md`](../experiments/nnunet_experiments.md).
+
 ---
 
 ## Method

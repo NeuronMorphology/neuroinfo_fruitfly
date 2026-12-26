@@ -11,6 +11,9 @@
 
 **Repo root for all submits:** `/scratch/wmz2007/neuroinfo_fruitfly` (scripts use `SLURM_SUBMIT_DIR`).
 
+**Which `metrics/nnunet/` folder is which experiment, and why it was run:**
+[`../experiments/nnunet_experiments.md`](../experiments/nnunet_experiments.md).
+
 ---
 
 ## Method in one paragraph
