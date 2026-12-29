@@ -50,7 +50,6 @@ Record-only. The old `metrics/biapy/*` runs are only in `/archive` (`metrics-bia
 ## Other folders
 
 - `view_augments/`: **notebook helper package** (MIPs, augmentation plots, metric/prediction review). Import it after the root cell with `from view_augments.metric_review import ...`. `export_biapy_mip_review.py` is also a CLI.
-- `scripts/biapy.py`: BiaPy result discovery and loading, **used by the web server** (`web/server/services/biapy_loader.py`). No notebook imports it. Moving or renaming it breaks the viewer.
 - `_archive/`: Aug 14 HTML exports of early augmentation/training-tracker notebooks, plus the original `augmentation.ipynb`.
 
 ## Conventions

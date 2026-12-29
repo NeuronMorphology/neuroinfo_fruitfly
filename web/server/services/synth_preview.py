@@ -223,12 +223,24 @@ class Busy(RuntimeError):
     """A generation is already running."""
 
 
+class GeneratorMissing(RuntimeError):
+    """``synthetic/simple_tubes`` is not under REPO_ROOT, so the Synthetic tab cannot work."""
+
+
 # ---------------------------------------------------------------- generator access
 
 def _generate_module():
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from synthetic.simple_tubes import generate
+    try:
+        from synthetic.simple_tubes import generate
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").split(".")[0] != "synthetic":
+            raise
+        raise GeneratorMissing(
+            f"no synthetic/simple_tubes under {REPO_ROOT}; point FISBE_REPO_ROOT at a "
+            "neuroinfo_fruitfly checkout"
+        ) from exc
 
     return generate
 

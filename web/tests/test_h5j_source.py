@@ -2,7 +2,7 @@
 and the raw-units display (volume_pipeline / zarr_reader).
 
 Pure tests run in ``basic``. The zarr_reader tests need zarr 3 and the decode test needs PyAV + the h5j stacks in
-downloads/: run them in the web overlay, ``ENV=webdev TESTS=tests/web_server sbatch sbatch/tests/pytest_sbatch.sh``.
+downloads/: run them in the web overlay (see README.md, Tests).
 """
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-REPO = Path(__file__).resolve().parents[2]
+from config import REPO_ROOT as REPO  # the neuroinfo_fruitfly checkout; conftest puts server/ on sys.path
 
 
 def _zarr3():
@@ -44,6 +44,8 @@ def h5j_root(tmp_path):
 
 def test_stem_rule_matches_flylight_mcfo():
     pytest.importorskip("h5py")
+    if not (REPO / "flylight-mcfo" / "src").is_dir():
+        pytest.skip("needs the flylight-mcfo submodule of neuroinfo_fruitfly")
     sys.path.insert(0, str(REPO / "flylight-mcfo" / "src"))
     try:
         from flylight_mcfo.h5j import stem_from_h5j as mcfo_stem

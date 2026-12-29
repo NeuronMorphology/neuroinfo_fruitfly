@@ -7,10 +7,10 @@ import logging
 import time
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from config import CORS_ORIGINS, FISBE_ROOT, H5J_DATASET
 from services import biapy_loader, h5j_source, nnunet_loader, ppp_loader, synth_preview
@@ -438,6 +438,11 @@ async def sample_volume(
 # ---------------------------------------------------------------- Synthetic tab
 # Knobs -> one simple_tubes sample (services/synth_preview.py). The preview is served as
 # dataset ``synth_preview`` by the sample endpoints above (meta, slice, MIP, volume.bin).
+
+
+@app.exception_handler(synth_preview.GeneratorMissing)
+def _generator_missing(_request: Request, exc: synth_preview.GeneratorMissing):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @app.get("/api/synth/schema")

@@ -188,7 +188,7 @@ Three encodings are produced depending on `volume` / `channel`:
 
 Predicted overlays don't come from Zarr; they come from **BiaPy run directories**
 (`biapy_work_folder/results/**/per_image_instances/*.tif`). `biapy_loader` bridges to the
-shared helpers in `ipynb/scripts/biapy.py`:
+shared helpers in `server/services/biapy_results.py`:
 
 ```
 load_biapy_per_image_instances(stem)  →  (Z,Y,X) label volume

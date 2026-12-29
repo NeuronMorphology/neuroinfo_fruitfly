@@ -10,17 +10,8 @@ import numpy as np
 import tifffile
 import zarr
 
+from config import REPO_ROOT
 
-def _repo_root() -> Path:
-    root = Path(__file__).resolve().parent
-    if root.name == "scripts":
-        root = root.parent
-    if root.name == "ipynb":
-        root = root.parent
-    return root
-
-
-REPO_ROOT = _repo_root()
 
 # --- paths -----------------------------------------------------------------
 

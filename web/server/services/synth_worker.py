@@ -26,7 +26,8 @@ from pathlib import Path
 
 import numpy as np
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+from config import REPO_ROOT
+
 SPATIAL_CHUNKS = (64, 64, 64)   # raw, as the generated datasets
 # gt_instances: N mostly empty channels. The viewer's GT overlay reads every chunk of every
 # channel and pays per chunk, so fewer, larger chunks than the datasets' 64^3.

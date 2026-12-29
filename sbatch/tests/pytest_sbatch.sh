@@ -14,7 +14,7 @@
 #
 # Submit from repo root (sbatch/tests/logs/ must already exist, else SLURM drops the log):
 #   sbatch sbatch/tests/pytest_sbatch.sh                                      # all of tests/, host basic env
-#   ENV=webdev TESTS=tests/web_server sbatch sbatch/tests/pytest_sbatch.sh
+#   ENV=webdev TESTS=web/tests sbatch sbatch/tests/pytest_sbatch.sh
 #   ENV=nnssl  TESTS=tests/nnssl      sbatch sbatch/tests/pytest_sbatch.sh
 #   ENV=ppp PYTEST_ARGS="-m gpu" sbatch --partition=l40s_public --gres=gpu:1 sbatch/tests/pytest_sbatch.sh
 # Env: ENV     basic (default, no container) | ppp | BiaPy_env | evaluate | nnunet | nnssl | mcfo | webdev

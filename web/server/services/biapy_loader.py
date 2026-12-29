@@ -1,4 +1,4 @@
-"""Load BiaPy prediction volumes via ipynb/scripts/biapy.py.
+"""Load BiaPy prediction volumes via services/biapy_results.py.
 
 A "prediction set" is one BiaPy run directory (containing ``per_image_instances``)
 under ``biapy_work_folder/results``. Callers select one by its ``id`` (path relative to the
@@ -7,11 +7,11 @@ results base); ``None`` falls back to the default set.
 
 from __future__ import annotations
 
-import sys
 from functools import lru_cache
 from pathlib import Path
 
-from config import REPO_ROOT, repo_rel
+from config import repo_rel
+from services import biapy_results as biapy
 from services.local_stage import ensure_local
 from services.ttl_cache import ttl_cache
 from services.volume_pipeline import (
@@ -19,12 +19,6 @@ from services.volume_pipeline import (
     volume_array_to_bytes,
     zero_small_labels,
 )
-
-_SCRIPTS_DIR = REPO_ROOT / "ipynb" / "scripts"
-if str(_SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPTS_DIR))
-
-import biapy  # noqa: E402
 
 
 def _with_folder(s: dict) -> dict:

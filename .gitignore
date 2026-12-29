@@ -50,14 +50,6 @@ biapy_work_folder/configs/trials/
 # PatchPerPix
 PatchPerPix-novabro/experiments/ppp_experiments/
 
-# Web viewer
-web/client/node_modules/
-web/client/dist/
-web/server/.venv/
-web/server/__pycache__/
-web/.synth_preview/
-web/.h5j_cache/
-
 # Notebook editor layout sidecars
 *.ipynb.layout
 

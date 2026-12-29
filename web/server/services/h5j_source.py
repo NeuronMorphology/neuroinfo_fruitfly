@@ -10,7 +10,7 @@ An h5j is HDF5 holding one H.265 video stream per channel, one frame per Z slice
 - every channel is kept, the reference channel included; signal channels come first in file order and the
   reference last, so RGB ("All") shows the 3 channels ``convert`` keeps and channel 3 is the reference;
 - values are the decoded 12-bit values (0-4095) in uint16: no bit reduction, no resampling, no normalization;
-- the decode loop is the one in ``flylight_mcfo.h5j.read_h5j`` (tests/web_server/test_h5j_source.py checks
+- the decode loop is the one in ``flylight_mcfo.h5j.read_h5j`` (tests/test_h5j_source.py checks
   that both give the same arrays), run one channel at a time to bound memory.
 
 The cache zarr lives in ``H5J_CACHE_DIR`` (node-local ``$SLURM_TMPDIR`` under SLURM). Its name hashes the

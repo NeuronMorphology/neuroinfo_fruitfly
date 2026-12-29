@@ -11,13 +11,12 @@ another env, a GPU or the real `datasets/` tree skip themselves when that is mis
 |---|---|---|
 | `synthetic/` | `synthetic/simple_tubes/` (names, splits, symlink skeleton) | host `basic` env |
 | `datasets/` | `sbatch/datasets.sh` (`dataset_dir`); `test_real_catalog.py` (`@data`) checks the real `datasets/` names | host `basic` env |
-| `web_server/` | `web/server/services/` (`sample_list` discovery, `ttl_cache`; prediction-set picker discovery in `test_prediction_sets.py`, which needs zarr 3 and skips in `basic`). These modules need no fastapi | host `basic` env, `webdev` (all) |
 | `nnunet/` | `nnunet_work_folder/` (`fisbe_to_nnunet` region labels and case conversion, `decode_instances`) | host `basic` env, `evaluate`, `nnssl` |
 | `biapy/` | `biapy_work_folder/biapy_prep_utils.py` | host `basic` env, `BiaPy_env` |
 | `nnssl/` | `nnssl_work_folder/` converters (import smoke) and helpers (`b2nd_to_float16`, `mae_recon_check`); the nnssl fork patches (3-channel reading, float16 storage, float32 loader batches) | `nnssl` only (skipped elsewhere) |
 | `ppp/` | `sbatch/ppp/` helpers (`ppp_config_path`, `ppp_datasets`), the dataset resolver `flylight/dataset_paths.py`; `test_run_ppp_datasets.py` (run_ppp list mode on `datasets/`) needs `ppp` | host `basic` env, `ppp` |
 | `test_gpu_smoke.py` | CUDA visible inside the container (`@gpu`) | any GPU env (e.g. `ppp`) on a GPU node |
-| `fixtures/` | small static input files (e.g. a legacy `sample_list_per_split.txt`) | n/a |
+| `../web/tests/` | the web server; lives in the `web/` submodule with its own `pytest.ini`, so a bare `pytest` here does not collect it | host `basic` env (some skip), `webdev` (all) |
 
 Shared fixtures live in `tests/conftest.py`:
 
@@ -39,6 +38,7 @@ from the repo root:
 PY=/scratch/wmz2007/miniforge3/envs/basic/bin/python
 $PY -m pytest                       # everything; gpu / env-specific tests are reported as skipped
 $PY -m pytest tests/nnunet -q       # one component
+$PY -m pytest web/tests             # web server (submodule)
 $PY -m pytest -m "not data"         # skip the checks on the real datasets/ tree
 $PY -m pytest -m data               # only those checks
 ```
@@ -49,7 +49,7 @@ missing, so run `mkdir -p sbatch/tests/logs` once in a fresh clone:
 
 ```bash
 sbatch sbatch/tests/pytest_sbatch.sh                                   # all, host basic env
-ENV=webdev TESTS=tests/web_server sbatch sbatch/tests/pytest_sbatch.sh
+ENV=webdev TESTS=web/tests sbatch sbatch/tests/pytest_sbatch.sh
 ENV=nnssl  TESTS=tests/nnssl      sbatch sbatch/tests/pytest_sbatch.sh
 ENV=ppp PYTEST_ARGS="-m gpu" sbatch --partition=l40s_public --gres=gpu:1 sbatch/tests/pytest_sbatch.sh
 ```
@@ -80,9 +80,9 @@ they skip themselves in that env.
   tests must stay read-only and must not walk large trees.
 - Guard env-specific imports with `pytest.importorskip("nnssl")` (or another module). That way one
   suite runs in every env.
-- Keep inputs tiny and synthetic. Static files go in `fixtures/` (keep them small; they are tracked by git).
+- Keep inputs tiny and synthetic. Static files go in a `fixtures/` folder (keep them small; they are tracked by git).
 - Don't change submodule code (`PatchPerPix-novabro`, `BiaPy-novabro`, `nnssl-novabro`,
-  `flylight-mcfo`) for a test. Their own suites live in those repos.
+  `flylight-mcfo`, `web`) for a test. Their own suites live in those repos.
 
 ## Older checks outside this suite
 

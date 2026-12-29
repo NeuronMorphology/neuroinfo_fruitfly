@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-LEGACY_LIST = Path(__file__).resolve().parents[1] / "fixtures" / "legacy_sample_list.txt"
+LEGACY_LIST = Path(__file__).resolve().parent / "fixtures" / "legacy_sample_list.txt"
 
 
 @pytest.fixture

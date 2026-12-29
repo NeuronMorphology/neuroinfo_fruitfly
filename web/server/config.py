@@ -6,7 +6,9 @@ import os
 from pathlib import Path
 
 _SERVER_DIR = Path(__file__).resolve().parent
-_REPO_ROOT = _SERVER_DIR.parent.parent
+# The neuroinfo_fruitfly checkout holding datasets/, metrics/, downloads/ and synthetic/. Default: the folder
+# this repo is checked out in (it is the ``web/`` submodule there). Set FISBE_REPO_ROOT when it lives elsewhere.
+_REPO_ROOT = Path(os.environ.get("FISBE_REPO_ROOT") or _SERVER_DIR.parent.parent).resolve()
 
 REPO_ROOT = _REPO_ROOT
 

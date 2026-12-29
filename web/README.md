@@ -2,6 +2,12 @@
 
 Web scaffold for browsing and visualizing FISBe 3D microscopy volumes (Zarr, CZYX layout).
 
+This repo is the `web/` submodule of
+[neuroinfo_fruitfly](https://github.com/NeuronMorphology/neuroinfo_fruitfly). Paths such as `datasets/`, `metrics/`,
+`downloads/`, `sbatch/`, `md_guides/`, `synthetic/` and `evaluate-instance-segmentation/` refer to that parent repo, and
+commands that start with `sbatch` or `cd web/` run from its root. For a checkout elsewhere, set `FISBE_REPO_ROOT` to the
+parent repo. Without `synthetic/simple_tubes` there, only the Synthetic tab is unavailable.
+
 ## Architecture
 
 - **`client/`** — Vite + React + TypeScript frontend
@@ -16,7 +22,7 @@ For how a voxel becomes a pixel end-to-end — the server downsample/contrast pi
 - Node.js 18+ (on Greene this is the `nvm` install at `/scratch/wmz2007/nvm`, loaded by the web SLURM scripts)
 - Python 3.10+ (on Greene this is the base conda env inside the `webdev.ext3` overlay). PatchPerPix **instances** overlays also need `h5py` in that env, and raw `.h5j` stacks need `h5py` + PyAV (`av`; install with `PKGS=av sbatch sbatch/env/webdev_env_pip_sbatch.sh`, no web job running).
 - Data under `datasets/<category>/<dataset>/` (`fisbe/completely`, `fisbe/partly`, `flylight/himanshu_20x`,
-  `synthetic/simple_v2`, … — see [`datasets/README.md`](../datasets/README.md)). **Datasets are discovered, not
+  `synthetic/simple_v2`, … — see `datasets/README.md`). **Datasets are discovered, not
   registered:** every `datasets/{fisbe,synthetic,flylight}/<dataset>/` holding `{train,val,test}/<name>.zarr`
   dirs is listed under its leaf name ([`server/services/sample_list.py`](server/services/sample_list.py)).
   `datasets/derived/` (`nnUNet_*`, `nnssl_*`, `biapy-*`) is not scanned; folders without split zarrs (`mips`)
@@ -123,10 +129,23 @@ npm install # just need to be done once on setup
 npm run dev
 ```
 
+## Tests
+
+`tests/` covers `server/services/`. Tests that need zarr 3, PyAV or real data skip themselves elsewhere. From this repo:
+
+```bash
+python -m pytest            # or: python -m pytest -m "not data"
+```
+
+All of them run in the `webdev` overlay, from the neuroinfo_fruitfly root:
+`ENV=webdev TESTS=web/tests sbatch sbatch/tests/pytest_sbatch.sh`. The client has no test runner; check it with
+`npm run build` in `client/`.
+
 ## Environment variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `FISBE_REPO_ROOT` | `../..` (the folder holding `web/`) | The neuroinfo_fruitfly checkout. All other repo-relative defaults below start from it. |
 | `DATASETS_ROOT` | `../../datasets` | Data root. Samples are discovered under `DATASETS_ROOT/{fisbe,synthetic,flylight}/<dataset>/{train,val,test}/*.zarr` (`datasets/derived/` is not scanned); dataset names are the leaf folder names, unique across categories. See `datasets/README.md`. |
 | `FISBE_ROOT` | `$DATASETS_ROOT/fisbe/completely` | Root for the `completely` dataset (`train/`/`val/`/`test/`). |
 | `FISBE_MIPS_ROOT` | `$FISBE_ROOT/../mips` | FISBe MIP PNGs (`<dataset>/<split>/<name>.png`). |
@@ -188,7 +207,7 @@ CONFIG=data_download_methods/configs/himanshu_20x.yaml STAGE=all SET="select.max
   sbatch sbatch/data/flylight_mcfo_sbatch.sh
 ```
 
-The **3D Viewer** tab loads downsampled raw data from FISBe Zarr and, when available, overlays predicted instances (`volume=predicted`) from the selected prediction set. BiaPy sets are loaded via [`ipynb/scripts/biapy.py`](../ipynb/scripts/biapy.py); PatchPerPix sets via [`server/services/ppp_loader.py`](server/services/ppp_loader.py). A dispatcher ([`server/services/predictions.py`](server/services/predictions.py)) routes each request to the right loader by the set's `source`. Drag or use arrow keys to rotate the view.
+The **3D Viewer** tab loads downsampled raw data from FISBe Zarr and, when available, overlays predicted instances (`volume=predicted`) from the selected prediction set. BiaPy sets are loaded via `server/services/biapy_results.py`; PatchPerPix sets via [`server/services/ppp_loader.py`](server/services/ppp_loader.py). A dispatcher ([`server/services/predictions.py`](server/services/predictions.py)) routes each request to the right loader by the set's `source`. Drag or use arrow keys to rotate the view.
 
 ### Aggregate tab
 
@@ -208,8 +227,8 @@ Columns are the **FISBe website leaderboard** set
 (S · avF1 · C · clDiceTP · tp · FS · FM · nPred · nGT),
 defined once in [`server/services/fisbe_metrics.py`](server/services/fisbe_metrics.py) and
 shared with the Scoring Metrics panel. Pipeline keys on disk differ — see the conversion
-table in [`md_guides/web/web_fisbe_metrics.md`](../md_guides/web/web_fisbe_metrics.md) and
-[`evaluate-instance-segmentation/docs/METRICS.md`](../evaluate-instance-segmentation/docs/METRICS.md).
+table in `md_guides/web/web_fisbe_metrics.md` and
+`evaluate-instance-segmentation/docs/METRICS.md`.
 Add or drop a column by editing `FISBE_LEADERBOARD_SPECS`; the client renders whatever
 the endpoint lists. Specs may set `color_scale: false` (API field `colorScale`) so a
 column is shown as plain numbers; **nPred** / **nGT** use that.
@@ -229,8 +248,8 @@ colour normalisation and render as plain unfilled numbers below a rule.
 
 ### Synthetic tab
 
-Tune the synthetic tube generator ([`synthetic/simple_tubes`](../synthetic/simple_tubes), guide
-[`md_guides/dataset/simple_v2_generation.md`](../md_guides/dataset/simple_v2_generation.md)) and look at
+Tune the synthetic tube generator (`synthetic/simple_tubes`, guide
+`md_guides/dataset/simple_v2_generation.md`) and look at
 the result before building a dataset.
 
 - **Knobs** (left): every `GeometryParams` / `RenderParams` / `NoiseParams` field, grouped as Volume,
@@ -278,7 +297,7 @@ made from them (`mcfo20x_5k`, `mcfo20x_r044_5k`, …). Code: [`server/services/h
   the converted zarr. The decode goes to a cache zarr in `H5J_CACHE_DIR` (node-local SSD under SLURM): about
   5–7 s for a 20x stack, after that the h5j reads like any zarr. The footer gives the source path, pixel
   format and per-channel min–max (p99.9).
-  `tests/web_server/test_h5j_source.py` checks that `min(decoded >> 4, 255)` equals the `mcfo20x_elife_2k`
+  `tests/test_h5j_source.py` checks that `min(decoded >> 4, 255)` equals the `mcfo20x_elife_2k`
   zarr byte for byte.
 - **Switching.** Above the viewers, **Same image:** lists the h5j and every zarr of that image (`meta.paired`:
   same name, or the zarr's `source_s3_key` attr). Switching keeps the view mode, axis, channel, display
