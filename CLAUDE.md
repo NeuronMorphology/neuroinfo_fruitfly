@@ -101,7 +101,7 @@ TOML config sections, per-script function tables). Do not duplicate it here. Key
 
 The FlyLight MCFO sets (`datasets/flylight/mcfo20x_elife_2k`, `mcfo40x_5k`, `mcfo20x_5k`, `mcfo20x_r044_5k`; the
 older `himanshu*` / `mcfo20x_{brain,vnc}_1k` sets were deleted 2026-12-04) are selected, downloaded and converted by
-**`flylight-mcfo/`**, a pip-installable package kept as a submodule (`NovaBro/flylight-mcfo`) so it can be
+**`flylight-mcfo/`**, a pip-installable package kept as a submodule (`NeuronMorphology/flylight-mcfo`) so it can be
 shared on its own; its `README.md` is the config reference. One YAML config per set in
 `data_download_methods/configs/`; each stage (`select` → `download` → `convert`) writes a receipt to
 `data_download_methods/receipts/{choosing,downloaded,converted}/`. Run it through

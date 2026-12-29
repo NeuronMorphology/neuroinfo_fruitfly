@@ -8,7 +8,7 @@
 	branch = fisbe-mae
 [submodule "flylight-mcfo"]
 	path = flylight-mcfo
-	url = https://github.com/NovaBro/flylight-mcfo.git
+	url = https://github.com/NeuronMorphology/flylight-mcfo.git
 	branch = main
 [submodule "BiaPy-novabro"]
 	path = BiaPy-novabro
