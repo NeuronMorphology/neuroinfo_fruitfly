@@ -18,8 +18,12 @@
 #   CONFIG=... STAGE=download sbatch sbatch/data/flylight_mcfo_sbatch.sh
 #   CONFIG=... STAGE=convert  sbatch --cpus-per-task=16 --mem=96g sbatch/data/flylight_mcfo_sbatch.sh
 #   CONFIG=... STAGE=all      sbatch ...
+# A version config (source: <set name>, e.g. data_download_methods/configs/mcfo40x_z8_5k.yaml) builds from its
+# source's newest choosing receipt, so it needs no RECEIPT; for it STAGE=all = download + convert (no select):
+#   CONFIG=data_download_methods/configs/mcfo40x_z8_5k.yaml STAGE=all sbatch --cpus-per-task=16 --mem=128g ...
 # Env: CONFIG (required) STAGE (select|download|convert|all|show, default all)
-#      SET ("key=value key=value", passed as --set each) RECEIPT (choosing receipt for download/convert)
+#      SET ("key=value key=value", passed as --set each) RECEIPT (choosing receipt for download/convert;
+#      overrides the newest one of the config's source / name)
 # Memory: convert needs about 5 GB per worker for a 20x stack (convert.workers in the config).
 
 set -euo pipefail

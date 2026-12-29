@@ -40,11 +40,15 @@ Each stage is a separate command, so each one can run as its own SLURM job. `dow
 choosing receipt alone defines which images are in a dataset. Every stage can be rerun after an interruption and
 continues where it stopped (§6, §7).
 
+A **version config** (`source: <set name>`, flylight-mcfo 0.3.0) skips `select` and reads the choosing receipt of
+another set, so several datasets (other bits, normalization, voxel size or format) are built from one set's h5j
+without copying its `select` block (§4).
+
 ## 2. What is in `data_download_methods/`
 
 | Path | What it is | Used by |
 |---|---|---|
-| `configs/*.yaml` | One run config per dataset. **Current** (MAE sets, 2026-12-04): `mcfo20x_elife_2k`, `mcfo40x_5k`, `mcfo20x_5k`, `mcfo20x_r044_5k`. **Record only**, data deleted 2026-12-04: `himanshu_20x`, `himanshu_20x_2k`, `mcfo20x_brain_1k`, `mcfo20x_vnc_1k`. **Example**: `hg_hits_20x` | `flylight-mcfo` |
+| `configs/*.yaml` | One run config per dataset. **Current** (MAE sets, 2026-12-04): `mcfo20x_elife_2k`, `mcfo40x_5k`, `mcfo20x_5k`, `mcfo20x_r044_5k`. **Record only**, data deleted 2026-12-04: `himanshu_20x`, `himanshu_20x_2k`, `mcfo20x_brain_1k`, `mcfo20x_vnc_1k`. **Example**: `hg_hits_20x`. **Version configs** (`source:`): `mcfo40x_z8_5k` (of `mcfo40x_5k`) | `flylight-mcfo` |
 | `receipts/{choosing,downloaded,converted}/` | One TSV + YAML per stage run (§8). The columns are listed in [`receipts/README.md`](../../data_download_methods/receipts/README.md) | written by every stage; read by `download`, `convert` and `exclude_images` |
 | `cell_split/elife-98405-fig1-data1-v2.xlsx - Cell type lines.csv` | eLife 98405 Fig. 1 data 1: the split-line cell-type table (3060 Adult lines). The package ships its own copy, which `source: elife` reads unless `sources.elife` names another path | `ipynb/eda/flylight-eda.ipynb`, `split_eda.ipynb` |
 | `cell_split/Split omnibus screen_HG - hits_concat_df.csv` | The HG hits list (295 lines, column `line`) | `source: hg_hits` (`hg_hits_20x.yaml`) |
@@ -84,6 +88,16 @@ The package's own tests are in `flylight-mcfo/tests/` (config and sources, selec
   the current directory. Every config here is written for the **repo root**, and the sbatch wrapper `cd`s there.
 - **`name`** names the receipts. `download`, `convert` and `exclude_images` find receipts by name, so every dataset
   needs its own `name`; use the dataset name.
+- **Set and version configs.** A *set config* has a `select` block and picks the images. A *version config* sets
+  `source: <set name>` instead, has no `select` block, and holds only `name`, `source`, `receipts_dir`,
+  `download.dir` and its `convert` block:
+  - `download` and `convert` use the newest choosing receipt of `source` (or `--receipt`);
+  - its receipts are named after its own `name`, so it is still one dataset with its own receipts;
+  - `select` refuses a version config, and `STAGE=all` runs `download` + `convert`;
+  - each version decodes the h5j again; nothing is stored in between, and the output is exactly what a set config
+    with the same `convert` block writes. Keep the h5j in `downloads/` while new versions may be wanted.
+
+  The top-level `source` (a run name) is not `select.source` (where the line list comes from).
 - **Shared folders.** All configs here set `receipts_dir: data_download_methods/receipts` and
   `download.dir: downloads`. So every set shares one metadata and h5j cache in `downloads/` (gitignored).
 - **Checking a config.** `flylight-mcfo show <config>` prints the resolved config with every default filled in.
@@ -250,14 +264,15 @@ described in the README.
   suffix is added if two runs land in the same second. "Newest" means the latest timestamp for that exact `name`
   (`receipts.latest`).
 - **YAML contents.** Each YAML has:
-  - `stage`, `created`, `runtime_s` and `config_file`;
+  - `stage`, `name`, `source` (null for a set config, from 0.3.0), `created`, `runtime_s` and `config_file`;
   - `tool`: the package version and, when the package runs from the submodule checkout, `git_commit` (with
-    `+dirty` if there were uncommitted changes);
+    `+dirty` if there were uncommitted changes). From 0.3.0 the converted YAML also records `av`, `ffmpeg` and
+    `libavcodec`, the decoder versions the arrays depend on;
   - `counts`;
   - the full resolved `config`.
 
   The downloaded YAML names the choosing receipt it used. The converted YAML names that choosing receipt and the
-  newest downloaded receipt.
+  newest downloaded receipt of its `name`; a version config that never ran `download` names its source's.
 - **Tracing a dataset back.** Open the newest `converted/<name>_*.yaml`:
   - `choosing_receipt` is the exact image list;
   - `config` holds every setting;
@@ -312,6 +327,11 @@ CONFIG=$C STAGE=all SET="name=trial_4 select.max_images=4 convert.out=$SCRATCH/f
 # Re-select from the cached metadata (lists only the candidate folders, so it takes minutes);
 # see §11 before using this with s3_all
 CONFIG=$C STAGE=select SET="select.offline=true" sbatch $A ...
+
+# A version config (source: mcfo40x_5k) finds its source's choosing receipt itself: no RECEIPT needed.
+# STAGE=all = download (fetches only missing h5j) + convert.
+V=data_download_methods/configs/mcfo40x_z8_5k.yaml
+CONFIG=$V STAGE=all sbatch $A --cpus-per-task=16 --mem=128g sbatch/data/flylight_mcfo_sbatch.sh
 ```
 
 ## 10. Recipe: a new dataset
@@ -332,6 +352,12 @@ CONFIG=$C STAGE=select SET="select.offline=true" sbatch $A ...
    - Add a row to `datasets/README.md` and write or update the dataset's record page in `md_guides/dataset/`.
    - Press **Refresh** in the web viewer.
    - Commit the config and the receipts.
+
+**A new version of an existing set** (same images, other `bits` / `normalize` / `voxel_size_um` / `format`):
+1. Write `configs/<new name>.yaml` with `name`, `source: <set name>`, `receipts_dir`, `download.dir` and a
+   `convert` block with `out: datasets/flylight/<new name>/test` (`mcfo40x_z8_5k.yaml` is an example).
+2. Check it with `STAGE=show`, then run `STAGE=all` (download is a no-op when the h5j are there).
+3. Register it as in step 6 above.
 
 ## 11. Gotchas
 

@@ -1,25 +1,11 @@
-# 5000 40x MCFO images, the same as mcfo40x_5k (its choosing receipt), stored standardized: per-channel z-score
-# over the whole volume as uint8 (z = u8 / 8, z < 0 -> 0, z >= 31.875 -> 255), no volumes/raw (flylight-mcfo 0.2.0).
-# Do not run select: download and convert with
-#   RECEIPT=data_download_methods/receipts/choosing/mcfo40x_5k_20261204-152133.tsv
+# 5000 40x MCFO images, the same as mcfo40x_5k, stored standardized: per-channel z-score over the whole volume
+# as uint8 (z = u8 / 8, z < 0 -> 0, z >= 31.875 -> 255), no volumes/raw.
+# Version config (flylight-mcfo 0.3.0): builds from the newest choosing receipt of mcfo40x_5k
+# (mcfo40x_5k_20261204-152133.tsv). Built 2026-12-18 with 0.2.0, when this file still copied mcfo40x_5k's select
+# block and the run took RECEIPT=; those receipts keep that config. Run: CONFIG=<this> STAGE=all.
 name: mcfo40x_z8_5k
+source: mcfo40x_5k
 receipts_dir: data_download_methods/receipts
-select:            # as mcfo40x_5k (record only)
-  source: s3_all
-  exclude: [elife_all]
-  line_pattern: '^(VT|R)\d'
-  exclude_images: [mcfo20x_elife_2k]
-  order: random
-  seed: 0
-  image_order: random
-  objective: 40x
-  area: any
-  balance_area: true
-  alignment: unaligned
-  min_signal_channels: 3
-  per_line: null
-  max_images: 5000
-  parallel: 32
 download:
   dir: downloads
   parallel: 16
