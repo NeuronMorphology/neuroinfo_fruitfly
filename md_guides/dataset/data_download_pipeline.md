@@ -14,7 +14,7 @@ Two other pages go with this one:
 
 ## 1. Overview
 
-The code is the **`flylight-mcfo`** package. It lives in the submodule `flylight-mcfo/` (`NovaBro/flylight-mcfo`)
+The code is the **`flylight-mcfo`** package. It lives in the submodule `flylight-mcfo/` (`NeuronMorphology/flylight-mcfo`)
 and is installed editable in `env/mcfo.ext3`. `data_download_methods/` holds the inputs: one YAML config per
 dataset, and line lists. It also holds the record of each build: the receipts. A dataset is built by running its
 config through three stages:
