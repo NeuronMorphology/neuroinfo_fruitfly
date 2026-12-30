@@ -164,7 +164,7 @@ SPLIT=$DS GT_DIR=none NAME=final_cc_t03 CKPT=final MODE=cc T_FG=0.3 \
   sbatch --export=ALL sbatch/nnunet/nnunet_decode_eval_sbatch.sh
 ```
 
-- Web viewer: `web/server/services/nnunet_loader.py` merges `<exp>/<dataset>/<setting>` leaves into the
+- Web viewer: `web-viewer/server/services/nnunet_loader.py` merges `<exp>/<dataset>/<setting>` leaves into the
   `nnunet:<exp>/<setting>` set (stems `<dataset>/<case>`, so `himanshu` never matches `himanshu_r044`).
   The server has no `--reload`, so loader changes need a web job restart.
 - `l40s_public` rejects a 1-GPU job with `--mem=300g` ("GPU job setup is not valid"); 250g works.

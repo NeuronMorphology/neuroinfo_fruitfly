@@ -16,7 +16,7 @@ share the FISBe data and the HPC environment.
 |------|------|
 | [`PatchPerPix-novabro/`](PatchPerPix-novabro/) | Proposal-free instance segmentation, submodule of our fork (see [`CODEBASE.md`](PatchPerPix-novabro/CODEBASE.md)) |
 | [`biapy_work_folder/`](biapy_work_folder/) | BiaPy 3D instance-seg configs, prep, Ray Tune, watershed tools |
-| [`web/`](web/) | FastAPI + React viewer for FISBe Zarrs and prediction overlays |
+| [`web-viewer/`](web-viewer/) | FastAPI + React viewer for FISBe Zarrs and prediction overlays |
 | [`sbatch/`](sbatch/) | SLURM job scripts (`ppp/`, `biapy/`, `evalinstseg/`, `web/`, `vesselfm/`) |
 | [`md_guides/`](md_guides/) | Experiment notes (`ppp/`, `biapy/`, `vesselfm/`, `web/`) |
 | [`ipynb/`](ipynb/) | Exploratory notebooks by topic (`eda/`, `biapy/`, `ppp/`, `hpc/`); index in [`ipynb/README.md`](ipynb/README.md) |
@@ -219,8 +219,8 @@ Browse FISBe volumes and overlay BiaPy / PatchPerPix predictions.
 sbatch sbatch/web/web.sh
 ```
 
-The viewer is the `web/` submodule ([web-viewer](https://github.com/NeuronMorphology/web-viewer)); fetch it with
-`git submodule update --init web`. Full setup, tunneling, and API details: `web/README.md` in it.
+The viewer is the `web-viewer/` submodule ([web-viewer](https://github.com/NeuronMorphology/web-viewer)); fetch it with
+`git submodule update --init web-viewer`. Full setup, tunneling, and API details: `web-viewer/README.md` in it.
 
 ## Guides and notebooks
 

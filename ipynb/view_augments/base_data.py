@@ -22,7 +22,7 @@ def gen_mip(raw, axis) -> np.ndarray:
 
 
 def enhance_display(data: np.ndarray) -> np.ndarray:
-    """Shared contrast + gamma; same defaults as web/server/services/volume_pipeline.py."""
+    """Shared contrast + gamma; same defaults as web-viewer/server/services/volume_pipeline.py."""
     v = data.astype(np.float32)
     if not np.any(v > 0):
         return np.zeros_like(v)

@@ -289,6 +289,6 @@ Keep **argmax → discrete labels `{0,1,2}`**. Use a **fixed categorical palette
 | 1 | single instance | cyan `(0, 220, 255)` |
 | 2 | overlap (2+) | magenta `(255, 40, 200)` |
 
-Implemented in `web/server/services/ppp_loader.py` (`_encode_numinst_rgb`). True instance overlays still use seeded random colors per ID.
+Implemented in `web-viewer/server/services/ppp_loader.py` (`_encode_numinst_rgb`). True instance overlays still use seeded random colors per ID.
 
 **Out of scope for now:** continuous heatmap on `P(2+)`; displaying `pred_affs` in the web viewer.

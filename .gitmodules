@@ -15,6 +15,6 @@
 	url = https://github.com/NovaBro/BiaPy-novabro.git
 	branch = master
 [submodule "web"]
-	path = web
+	path = web-viewer
 	url = https://github.com/NeuronMorphology/web-viewer.git
 	branch = main

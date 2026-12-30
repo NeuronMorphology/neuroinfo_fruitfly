@@ -170,5 +170,5 @@ top setting, then decode test once with it.
 | Trained models | `metrics/nnunet/nnUNet_results_master/…` (master), `metrics/nnunet/nnUNet_results/…` (2.8.1 history) |
 | Decode / score per experiment | `metrics/nnunet/<EXP>/{val_tune,test,<set>}/<setting>/{pred/<case>.zarr, eval_rm<rm>/}`, `nnunet_out_<ckpt>/` for test probabilities |
 
-The web viewer reads `metrics/nnunet/<EXP>/…/pred` through `web/server/services/nnunet_loader.py`. A new
+The web viewer reads `metrics/nnunet/<EXP>/…/pred` through `web-viewer/server/services/nnunet_loader.py`. A new
 experiment folder appears there without any code change.

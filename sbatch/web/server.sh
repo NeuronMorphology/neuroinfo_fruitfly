@@ -27,7 +27,7 @@ echo "API server node: $(hostname -s)  (port ${API_PORT})"
 # --host 0.0.0.0 so a Vite dev server on another node (or a tunnel) can reach it.
 singularity exec --overlay "${OVERLAY}:ro" "${SIF}" /bin/bash -c "
   source /ext3/env.sh
-  cd web/server
+  cd web-viewer/server
   export DATASETS_ROOT=../../datasets
   export PPP_EXPERIMENTS_BASE=../../metrics/ppp
   export WEB_STAGE_DIR=${STAGE_DIR}

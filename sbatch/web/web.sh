@@ -78,7 +78,7 @@ done
 
 singularity exec "${DATA_OVERLAY_ARGS[@]}" --overlay "${OVERLAY}:ro" "${SIF}" /bin/bash -c "
   source /ext3/env.sh
-  cd web/server
+  cd web-viewer/server
   export DATASETS_ROOT=../../datasets
   export PPP_EXPERIMENTS_BASE=../../metrics/ppp
   export WEB_STAGE_DIR=${STAGE_DIR}
@@ -92,7 +92,7 @@ export NVM_DIR="/scratch/wmz2007/nvm"
 # shellcheck disable=SC1090
 [ -s "${NVM_DIR}/nvm.sh" ] && . "${NVM_DIR}/nvm.sh"
 
-cd web/client || exit 1
+cd web-viewer/client || exit 1
 # Serve a production build: the dev server ships hundreds of unbundled vtk.js
 # modules (one round trip each over the tunnel) and double-runs effects under
 # StrictMode. `vite preview` reuses server.proxy, so /api still proxies.

@@ -49,7 +49,7 @@ is the nnU-Net baseline's, unchanged. Only the encoder initialisation differs.
 | nnU-Net preprocessed (private copy of Dataset501 + `ptPlans_dynamic__FISBeMAE.json`) | `datasets/derived/nnUNet_preprocessed_ssl/Dataset501_FISBeCompletely/` |
 | Fine-tune results | `metrics/nnssl/nnUNet_results/Dataset501_FISBeCompletely/<FT_TR>__ptPlans_dynamic__FISBeMAE[__from_scratch]__3d_fullres/fold_0/` |
 | Val tuning / test outputs | `metrics/nnunet/{fisbe501_mae_ft,fisbe501_scratch_lr1e-4,fisbe501_scratch_lr3e-4}/` |
-| Web viewer | "nnU-Net" group in the Predictions dropdown (`web/server/services/nnunet_loader.py`, set id `nnunet:<exp>/<setting>`, scores at rm1500; env vars in `web/README.md`) |
+| Web viewer | "nnU-Net" group in the Predictions dropdown (`web-viewer/server/services/nnunet_loader.py`, set id `nnunet:<exp>/<setting>`, scores at rm1500; env vars in `web-viewer/README.md`) |
 
 ## Stages and commands
 

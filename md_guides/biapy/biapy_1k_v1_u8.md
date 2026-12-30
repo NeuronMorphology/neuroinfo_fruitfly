@@ -219,7 +219,7 @@ front of scoring.
 
 The web job already mounts this SquashFS and the sample list already
 includes section `(7)`. Predictions show up by filename. No extra
-dataset wiring in `web/server/services/biapy_loader.py`.
+dataset wiring in `web-viewer/server/services/biapy_loader.py`.
 
 `evaluate-instance-segmentation/biapy_eval.py` is the wrong scorer for
 this split. It always reads ground truth from `datasets/fisbe/completely/{split}`.

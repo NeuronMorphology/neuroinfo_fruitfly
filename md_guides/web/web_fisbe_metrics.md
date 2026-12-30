@@ -36,10 +36,10 @@ formula). The viewer maps **S** ← `avg_f1_cov_score`.
 
 | Piece | Path |
 |---|---|
-| Shared ordered specs | [`web/server/services/fisbe_metrics.py`](../../web/server/services/fisbe_metrics.py) (`FISBE_LEADERBOARD_SPECS`, `leaderboard_from_toml`) |
-| Aggregate heatmap | [`web/server/services/aggregate_metrics.py`](../../web/server/services/aggregate_metrics.py) aliases `METRIC_SPECS` / `PPP_INSTANCE_METRIC_SPECS` → shared specs |
-| Per-sample API | [`web/server/services/metrics.py`](../../web/server/services/metrics.py) / [`ppp_metrics.py`](../../web/server/services/ppp_metrics.py) → payload field `leaderboard` |
-| Scoring Metrics UI | [`web/client/src/components/MetricsPanel.tsx`](../../web/client/src/components/MetricsPanel.tsx) — **FISBe leaderboard** section first; raw General / CSV / thresholds keep pipeline keys |
+| Shared ordered specs | [`web-viewer/server/services/fisbe_metrics.py`](../../web-viewer/server/services/fisbe_metrics.py) (`FISBE_LEADERBOARD_SPECS`, `leaderboard_from_toml`) |
+| Aggregate heatmap | [`web-viewer/server/services/aggregate_metrics.py`](../../web-viewer/server/services/aggregate_metrics.py) aliases `METRIC_SPECS` / `PPP_INSTANCE_METRIC_SPECS` → shared specs |
+| Per-sample API | [`web-viewer/server/services/metrics.py`](../../web-viewer/server/services/metrics.py) / [`ppp_metrics.py`](../../web-viewer/server/services/ppp_metrics.py) → payload field `leaderboard` |
+| Scoring Metrics UI | [`web-viewer/client/src/components/MetricsPanel.tsx`](../../web-viewer/client/src/components/MetricsPanel.tsx) — **FISBe leaderboard** section first; raw General / CSV / thresholds keep pipeline keys |
 
 ## On-disk sources (unchanged)
 

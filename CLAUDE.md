@@ -14,8 +14,8 @@ The three things actually being worked on:
 1. **PatchPerPix** (`PatchPerPix-novabro/`, submodule) — proposal-free instance segmentation. Has its own detailed
    architecture guide: **read `PatchPerPix-novabro/CODEBASE.md` before touching anything under `PatchPerPix-novabro/`.**
 2. **BiaPy** (`biapy_work_folder/`) — off-the-shelf 3D instance-segmentation workflow driven by a YAML config.
-3. **Web viewer** (`web/`, submodule) — FastAPI + React app for browsing FISBe Zarr volumes and overlaying
-   model predictions. Has its own `web/README.md`.
+3. **Web viewer** (`web-viewer/`, submodule) — FastAPI + React app for browsing FISBe Zarr volumes and overlaying
+   model predictions. Has its own `web-viewer/README.md`.
 
 Supporting code: data download/prep scripts, FISBe EDA notebooks (`ipynb/`), skeletonization
 (`create_skeleton.py`, `skeletons/`), and the `evaluate-instance-segmentation`/`fisbe` eval repos.
@@ -72,7 +72,7 @@ PPP-packed shards go to `<dataset>/sqf/ppp/`, fg-point CSVs to `datasets/derived
 (`upstream` = MIC-DKFZ/nnssl; holds our `FISBeMAETrainer`), and `BiaPy-novabro/` → `NovaBro/BiaPy-novabro`, branch
 `master` (`upstream` = BiaPyX/BiaPy; holds our preprocessing split, zarr GT writing, dice and Soft Skeleton Recall
 losses). Fresh clone: `git submodule update --init`. To change fork code, commit and push inside the submodule first,
-then commit the updated gitlink (`git add PatchPerPix-novabro`) in this repo. The web viewer (`web/`, below) and
+then commit the updated gitlink (`git add PatchPerPix-novabro`) in this repo. The web viewer (`web-viewer/`, below) and
 `flylight-mcfo/` are submodules too, but our own code rather than forks. `env/ppp.ext3` / `env/nnssl.ext3` /
 `env/BiaPy_env.ext3` install them editable from these folders (`sbatch/env/reinstall_editable_sbatch.sh` repoints
 them after a move).
@@ -129,20 +129,20 @@ Outputs under `metrics/biapy/...` and `biapy_work_folder/results/...` are consum
 
 ## Web viewer
 
-`web/` is a submodule of `NeuronMorphology/web-viewer`, branch `main`: commit and push inside `web/` first, then commit
-the gitlink here (`git add web`). It finds this repo as its parent folder (override: `FISBE_REPO_ROOT`); the job scripts
-(`sbatch/web/`), `md_guides/web/` and `synthetic/simple_tubes` (Synthetic tab) stay here. See `web/README.md`. Two processes:
-- `web/server/` — FastAPI; reads Zarr and serves slices/MIPs/downsampled volumes (it never ships
+`web-viewer/` is a submodule of `NeuronMorphology/web-viewer`, branch `main`: commit and push inside `web-viewer/` first, then commit
+the gitlink here (`git add web-viewer`). It finds this repo as its parent folder (override: `FISBE_REPO_ROOT`); the job scripts
+(`sbatch/web/`), `md_guides/web/` and `synthetic/simple_tubes` (Synthetic tab) stay here. See `web-viewer/README.md`. Two processes:
+- `web-viewer/server/` — FastAPI; reads Zarr and serves slices/MIPs/downsampled volumes (it never ships
   full volumes to the browser). Run: `uvicorn main:app --reload --port 8000`. Configured via
-  `DATASETS_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web/server/config.py`). Datasets are discovered by
+  `DATASETS_ROOT`, `BIAPY_RESULT_ROOT` env vars (`web-viewer/server/config.py`). Datasets are discovered by
   scanning `datasets/{fisbe,synthetic,flylight}/<dataset>/{train,val,test}/*.zarr` (`services/sample_list.py`)
   at start and on the sidebar **Refresh** button — no per-dataset registration in the web code. The raw
   FlyLight stacks `downloads/**/*.h5j` show as dataset `h5j` (all channels, 12-bit, decoded on first open by
   `services/h5j_source.py`; needs PyAV in `webdev.ext3`), with a switch to their converted zarrs. Zarr
-  access logic is in `web/server/services/zarr_reader.py`; BiaPy overlay loading in
+  access logic is in `web-viewer/server/services/zarr_reader.py`; BiaPy overlay loading in
   `services/biapy_loader.py`, on top of `services/biapy_results.py` (was `ipynb/scripts/biapy.py`).
-- `web/client/` — Vite + React + TS. `npm install` then `npm run dev` (port 5173). The 3D viewer is
-  `web/client/src/components/VolumeViewer3D.tsx`.
+- `web-viewer/client/` — Vite + React + TS. `npm install` then `npm run dev` (port 5173). The 3D viewer is
+  `web-viewer/client/src/components/VolumeViewer3D.tsx`.
 
 ## Data
 
@@ -168,13 +168,13 @@ The split manifest is `datasets/fisbe/sample_list_per_split.txt` (mirrored under
 `nnunet/`, `biapy/`, `nnssl/`, `ppp/`); `tests/README.md` covers layout, fixtures and markers (`gpu`, `data`, `slow`).
 CPU tests run on the host: `/scratch/wmz2007/miniforge3/envs/basic/bin/python -m pytest` from the repo root.
 For an overlay env or a GPU node, use `ENV=<overlay> TESTS=tests/<dir> sbatch sbatch/tests/pytest_sbatch.sh`.
-The web server's tests live in its submodule: `python -m pytest web/tests` (all of them: `ENV=webdev TESTS=web/tests`).
+The web server's tests live in its submodule: `python -m pytest web-viewer/tests` (all of them: `ENV=webdev TESTS=web-viewer/tests`).
 When changing code a subdir covers, run that subdir; add tests there for new pure helpers.
 
 ## Conventions & gotchas
 
 - **`PatchPerPix-novabro/experiments/ppp_experiments/`, `env/`, `datasets/` (except its README), `fisbe/`,
-  `downloads/`, and `web` build/venv dirs are gitignored.** Don't add generated experiment output, overlays, or datasets to git.
+  `downloads/`, and `web-viewer` build/venv dirs are gitignored.** Don't add generated experiment output, overlays, or datasets to git.
 - Long-running jobs are commonly launched with `nohup … > <name>.txt 2>&1 &` and their logs
   (`running.txt`, `nohup.out`, `evaluate.txt`, `job.txt`) tracked manually — these are scratch logs,
   not source.

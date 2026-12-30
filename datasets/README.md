@@ -20,7 +20,7 @@ datasets/
   (PPP `*_datasets` lists, web `namespaced_stem = <dataset>/<sample>`, prediction subdirs) and finds it
   by checking `datasets/{fisbe,synthetic,flylight}/<name>`:
   - bash: `source sbatch/datasets.sh; dir=$(dataset_dir mcfo20x_5k)` (fails unless exactly one match)
-  - web server: `DATASETS_ROOT` + `DATASET_CATEGORIES` in `web/server/config.py`
+  - web server: `DATASETS_ROOT` + `DATASET_CATEGORIES` in `web-viewer/server/config.py`
 - A dataset stored as SquashFS keeps its parts in `<dataset>/sqf/part_*.sqf` and lists their absolute
   paths in `<dataset>/source_sqf.txt`; jobs mount every listed part (`--overlay <part>:ro`). Splits that
   live only inside the image (e.g. `simple_v2/train`) are symlinks to the mount point (`/simple_v2/...`)
