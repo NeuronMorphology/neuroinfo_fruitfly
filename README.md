@@ -219,7 +219,7 @@ Browse FISBe volumes and overlay BiaPy / PatchPerPix predictions.
 sbatch sbatch/web/web.sh
 ```
 
-The viewer is the `web/` submodule ([fisbe-viewer](https://github.com/NeuronMorphology/fisbe-viewer)); fetch it with
+The viewer is the `web/` submodule ([web-viewer](https://github.com/NeuronMorphology/web-viewer)); fetch it with
 `git submodule update --init web`. Full setup, tunneling, and API details: `web/README.md` in it.
 
 ## Guides and notebooks

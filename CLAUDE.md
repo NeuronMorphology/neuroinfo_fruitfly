@@ -129,7 +129,7 @@ Outputs under `metrics/biapy/...` and `biapy_work_folder/results/...` are consum
 
 ## Web viewer
 
-`web/` is a submodule of `NeuronMorphology/fisbe-viewer`, branch `main`: commit and push inside `web/` first, then commit
+`web/` is a submodule of `NeuronMorphology/web-viewer`, branch `main`: commit and push inside `web/` first, then commit
 the gitlink here (`git add web`). It finds this repo as its parent folder (override: `FISBE_REPO_ROOT`); the job scripts
 (`sbatch/web/`), `md_guides/web/` and `synthetic/simple_tubes` (Synthetic tab) stay here. See `web/README.md`. Two processes:
 - `web/server/` — FastAPI; reads Zarr and serves slices/MIPs/downsampled volumes (it never ships

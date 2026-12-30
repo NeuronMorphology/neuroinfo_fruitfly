@@ -16,5 +16,5 @@
 	branch = master
 [submodule "web"]
 	path = web
-	url = https://github.com/NeuronMorphology/fisbe-viewer.git
+	url = https://github.com/NeuronMorphology/web-viewer.git
 	branch = main
