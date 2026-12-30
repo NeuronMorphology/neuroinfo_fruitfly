@@ -14,3 +14,7 @@
 	path = BiaPy-novabro
 	url = https://github.com/NovaBro/BiaPy-novabro.git
 	branch = master
+[submodule "web"]
+	path = web
+	url = https://github.com/NeuronMorphology/fisbe-viewer.git
+	branch = main
